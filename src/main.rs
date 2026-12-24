@@ -10,6 +10,7 @@ mod images;
 mod widgets;
 mod videos;
 mod library;
+mod subscriptions;
 
 fn main() {
     println!("SpARK v2");
