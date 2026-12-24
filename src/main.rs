@@ -14,6 +14,7 @@ mod subscriptions;
 mod page_videos;
 mod page_collage;
 mod page_library;
+mod page_settings;
 
 fn main() {
     println!("SpARK v2");
