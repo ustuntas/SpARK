@@ -6,6 +6,7 @@ mod text;
 mod settings;
 mod http;
 mod youtube;
+mod images;
 
 fn main() {
     println!("SpARK v2");
