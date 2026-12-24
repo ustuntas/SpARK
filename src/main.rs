@@ -11,6 +11,7 @@ mod widgets;
 mod videos;
 mod library;
 mod subscriptions;
+mod page_videos;
 
 fn main() {
     println!("SpARK v2");
