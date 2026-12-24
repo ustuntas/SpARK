@@ -1,0 +1,44 @@
+[package]
+name = "spark"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.95"
+description = "SpARK v2 — YouTube kanal alternatifleri, video listesi, transkript kütüphanesi ve abonelik kolajı (egui arayüzü)"
+license = "MIT"
+authors = ["Murat Üstüntaş <ustuntas@gmail.com>"]
+readme = "README.md"
+repository = "https://github.com/ustuntas/SpARK"
+keywords = ["youtube", "egui", "desktop", "transcript", "rust"]
+categories = ["gui", "multimedia::video"]
+publish = false
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "x11", "default_fonts"] }
+egui = "0.38"
+serde_json = "1"
+quick-xml = "0.41"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+fuzzy-matcher = "0.3"
+
+[lints.clippy]
+# Arayüz çizim fonksiyonları çok sayıda parametre alır (rect, palet, animasyon
+# değeri, ölçümler…); bu bilinçli bir tasarım tercihidir.
+too_many_arguments = "allow"
+# Sayfa durum enum'ları bazı varyantlarda büyük veri taşır (modal içerikleri,
+# liste sonuçları); kutulamak çizimi gereksiz karmaşıklaştırır.
+large_enum_variant = "allow"
+# Çizim yardımcıları karmaşık dönüş tipleri kullanır (konum listeleri + ölçüler).
+type_complexity = "allow"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
