@@ -8,6 +8,7 @@ mod http;
 mod youtube;
 mod images;
 mod widgets;
+mod videos;
 
 fn main() {
     println!("SpARK v2");
