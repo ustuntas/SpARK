@@ -5,6 +5,7 @@ mod date;
 mod text;
 mod settings;
 mod http;
+mod youtube;
 
 fn main() {
     println!("SpARK v2");
