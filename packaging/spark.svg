@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-label="SpARK">
+  <defs>
+    <linearGradient id="sparkGradient" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF2D55"/>
+      <stop offset="1" stop-color="#FF7A2F"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#sparkGradient)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="none" stroke="#000000" stroke-opacity="0.10" stroke-width="2"/>
+  <polygon fill="#FFFFFF"
+           points="128,50 148.4,107.6 206,128 148.4,148.4 128,206 107.6,148.4 50,128 107.6,107.6"/>
+  <circle cx="128" cy="128" r="10" fill="#FF2D55" fill-opacity="0.90"/>
+</svg>

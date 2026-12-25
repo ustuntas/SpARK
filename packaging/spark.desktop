@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=SpARK
+GenericName=YouTube Channel Explorer
+GenericName[tr]=YouTube Kanal Gezgini
+Comment=YouTube channel alternatives, video list and transcript library
+Comment[tr]=YouTube kanal alternatifleri, video listesi, transkript kütüphanesi ve abonelik kolajı
+Exec=spark %U
+Icon=spark
+Terminal=false
+Categories=AudioVideo;Video;Utility;
+Keywords=youtube;channel;transcript;video;transkript;kanal;alternatif;
+StartupNotify=true
+StartupWMClass=spark
