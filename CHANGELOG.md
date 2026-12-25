@@ -49,6 +49,10 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   ışımasını ve basma geri bildirimini paylaşıyor; `Ara`, `Tekrar dene`,
   `← Geri`, `Kanalı YouTube'da aç`, `Daha fazla yükle`, örnek çipler ve
   `Benzerlik / Abone` seçicisi ortak bileşenlere taşındı.
+- `/c/` ve `/user/` biçimli eski kanal bağlantıları normalleştirilirken kanal
+  adı kayboluyordu (`https://www.youtube.com/c` gibi); artık ada göre tam
+  kanal adresine (`/c/SomeName`, `/user/OldUser`) çevriliyor. Göreli tarih
+  ayrıştırması `dün` ve `bugün` ifadelerini de tanıyor.
 
 ### Değiştirilenler
 
@@ -56,6 +60,9 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   yalnızca `@TED` ve `@TEDEd`; `Varsayılana dön` bu iki kanalı yazar.
   Ayarlar kartındaki düzenleme için eklenen boş satırlar artık ayar dosyasına
   yazılmıyor.
+- **Test kapsamı genişletildi:** birim testleri 21 → 45'e çıkarıldı; `text`,
+  `theme`, `library`, `date`, `settings`, `i18n`, `videos` ve `youtube`
+  modülleri için yeni testler eklendi.
 
 ## [0.2.0] — 2026-12-25
 

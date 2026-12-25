@@ -382,13 +382,22 @@ fn normalize_channel_url(raw: &str) -> Result<String, String> {
             return Ok(format!("{base}/{handle}"));
         }
     }
-    if let Some(idx) = raw.find("/c/").or_else(|| raw.find("/user/")) {
-        let seg: String = raw[idx + 1..]
+    if let Some(idx) = raw.find("/c/") {
+        let name: String = raw[idx + 3..]
             .chars()
             .take_while(|c| !matches!(c, '/' | '?' | '#'))
             .collect();
-        if !seg.is_empty() {
-            return Ok(format!("{base}/{seg}"));
+        if !name.is_empty() {
+            return Ok(format!("{base}/c/{name}"));
+        }
+    }
+    if let Some(idx) = raw.find("/user/") {
+        let name: String = raw[idx + 6..]
+            .chars()
+            .take_while(|c| !matches!(c, '/' | '?' | '#'))
+            .collect();
+        if !name.is_empty() {
+            return Ok(format!("{base}/user/{name}"));
         }
     }
     Err(
@@ -1413,5 +1422,137 @@ mod tests {
         assert_eq!(followup_query(&c).as_deref(), Some("Bir Kanal"));
         let empty = ch("", "", "   ");
         assert_eq!(followup_query(&empty), None);
+    }
+
+    #[test]
+    fn normalizes_channel_urls() {
+        assert_eq!(
+            normalize_channel_url("https://www.youtube.com/@kurzgesagt/videos").unwrap(),
+            "https://www.youtube.com/@kurzgesagt"
+        );
+        assert_eq!(
+            normalize_channel_url(
+                "https://www.youtube.com/channel/UC1234567890123456789012?si=abc"
+            )
+            .unwrap(),
+            "https://www.youtube.com/channel/UC1234567890123456789012"
+        );
+        assert_eq!(
+            normalize_channel_url("https://www.youtube.com/c/SomeName?feature=1").unwrap(),
+            "https://www.youtube.com/c/SomeName"
+        );
+        assert_eq!(
+            normalize_channel_url("https://www.youtube.com/user/OldUser/videos").unwrap(),
+            "https://www.youtube.com/user/OldUser"
+        );
+        assert_eq!(
+            normalize_channel_url("https://www.youtube.com/@TEDEd/").unwrap(),
+            "https://www.youtube.com/@TEDEd"
+        );
+        assert!(normalize_channel_url("https://www.youtube.com/").is_err());
+    }
+
+    #[test]
+    fn keywords_quotes_and_whitespace() {
+        assert_eq!(
+            parse_keywords("science videos \"science education\" tech"),
+            ["science", "videos", "science education", "tech"]
+        );
+        assert_eq!(parse_keywords("  \"  \"  "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn avatar_url_shrinks_to_176() {
+        assert_eq!(
+            shrink_avatar_url("https://yt3.example/abc=s900-c-k-c0x00ffffff-no-rj"),
+            "https://yt3.example/abc=s176-c-k-c0x00ffffff-no-rj"
+        );
+        assert_eq!(
+            shrink_avatar_url("https://yt3.example/abc=w100-h100-c-k"),
+            "https://yt3.example/abc=w176-h176-c-k"
+        );
+        assert_eq!(
+            shrink_avatar_url("https://yt3.example/abc=w64-c-k"),
+            "https://yt3.example/abc=w176-c-k"
+        );
+        assert_eq!(
+            shrink_avatar_url("https://yt3.example/abc"),
+            "https://yt3.example/abc"
+        );
+    }
+
+    #[test]
+    fn compact_subscriber_texts() {
+        assert_eq!(compact_subs_text("21,5 milyon abone"), "21,5 Mn abone");
+        assert_eq!(
+            compact_subs_text("1.2 billion subscribers"),
+            "1.2 Mr subscribers"
+        );
+        assert_eq!(parse_compact_count("21,5 Mn abone"), Some(21_500_000));
+        assert_eq!(parse_compact_count("1,8 B abone"), Some(1_800));
+        assert_eq!(parse_compact_count("860 B abone"), Some(860_000));
+        assert_eq!(parse_compact_count("213 bin"), Some(213_000));
+        assert_eq!(
+            parse_compact_count("21.5 million subscribers"),
+            Some(21_500_000)
+        );
+        assert_eq!(parse_compact_count("1.2B subscribers"), Some(1_200_000_000));
+        assert_eq!(parse_compact_count("1.234"), Some(1234));
+        assert_eq!(parse_compact_count(""), None);
+        assert_eq!(parse_compact_count("abone"), None);
+    }
+
+    #[test]
+    fn url_coding_roundtrip() {
+        assert_eq!(url_encode("TED Ed"), "TED%20Ed");
+        assert_eq!(urldecode("TED%20Ed"), "TED Ed");
+        assert_eq!(urldecode("%C4%B1%C4%9F%C4%B1r"), "ığır");
+        assert_eq!(url_encode("a-b_c.d~"), "a-b_c.d~");
+    }
+
+    #[test]
+    fn initial_data_extraction() {
+        let script =
+            r#"<html><script id="yt-initial-data" nonce="x">{"a":{"b":1}}</script></html>"#;
+        let v = extract_initial_data(script).expect("script biçimi okunmalı");
+        assert_eq!(v.pointer("/a/b").and_then(Value::as_u64), Some(1));
+
+        let classic = r#"<html><script>var ytInitialData = {"x":"}"};</script></html>"#;
+        let v = extract_initial_data(classic).expect("var biçimi okunmalı");
+        assert_eq!(v.get("x").and_then(Value::as_str), Some("}"));
+
+        assert!(extract_initial_data("<html><body>veri yok</body></html>").is_none());
+
+        let nested = r#"{"a":"}{","b":{"c":1}} kalan"#;
+        assert_eq!(scan_json_object(nested), Some(r#"{"a":"}{","b":{"c":1}}"#));
+        assert_eq!(scan_json_object("kalan"), None);
+    }
+
+    #[test]
+    fn parses_channel_page() {
+        let json = r#"{
+            "metadata":{"channelMetadataRenderer":{
+                "externalId":"UC123",
+                "title":"Test Kanalı",
+                "description":"  Merhaba   dünya  ",
+                "keywords":"bilim \"uzay\"",
+                "vanityChannelUrl":"https://www.youtube.com/@testkanal",
+                "avatar":{"thumbnails":[{"url":"https://yt3.example/a=s900-c-k"}]}
+            }},
+            "header":{"dummy":{"accessibilityLabel":"4,93 milyon abone, 1,8 B video"}}
+        }"#;
+        let html = format!("<script id=\"yt-initial-data\">{json}</script>");
+        let c = parse_channel_page(&html).expect("kanal sayfası ayrıştırılmalı");
+        assert_eq!(c.id, "UC123");
+        assert_eq!(c.title, "Test Kanalı");
+        assert_eq!(c.handle, "@testkanal");
+        assert_eq!(c.url, "https://www.youtube.com/channel/UC123");
+        assert_eq!(c.description, "Merhaba dünya");
+        assert_eq!(c.subs, Some(4_930_000));
+        assert_eq!(c.subs_text, "4,93 Mn abone");
+        assert_eq!(c.videos_text, "1,8 B video");
+        assert_eq!(c.keywords, vec!["bilim", "uzay"]);
+        assert_eq!(c.avatar_url, "https://yt3.example/a=s176-c-k");
+        assert!(c.full_info);
     }
 }

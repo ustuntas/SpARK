@@ -247,4 +247,52 @@ mod tests {
         let v: Value = serde_json::from_str(r#"{}"#).unwrap();
         assert_eq!(Settings::from_value(&v).samples, vec!["@TED", "@TEDEd"]);
     }
+
+    #[test]
+    fn parses_all_fields() {
+        let v: Value = serde_json::from_str(
+            r#"{"theme":"light","palette":"ocean","lang":"en","transcript_pref":"en","timestamps":false,"download_quality":"720","samples":["@TED","@TEDEd"]}"#,
+        )
+        .unwrap();
+        let s = Settings::from_value(&v);
+        assert_eq!(s.theme, ThemeMode::Light);
+        assert_eq!(s.palette, "ocean");
+        assert_eq!(s.lang, Lang::En);
+        assert_eq!(s.transcript_pref, TranscriptPref::English);
+        assert!(!s.timestamps);
+        assert_eq!(s.download_quality, DownloadQuality::Q720);
+        assert_eq!(s.samples, vec!["@TED", "@TEDEd"]);
+        assert_eq!(s.lang.label(), "English");
+        assert_eq!(s.lang.code(), "en");
+        assert!(Settings::default().root_dir.ends_with("SpARK-Kütüphanesi"));
+    }
+
+    #[test]
+    fn unknown_values_fall_back() {
+        let v: Value = serde_json::from_str(
+            r#"{"theme":"mor","palette":42,"lang":"de","transcript_pref":"x","download_quality":"4k"}"#,
+        )
+        .unwrap();
+        let s = Settings::from_value(&v);
+        assert_eq!(s.theme, ThemeMode::Dark);
+        assert_eq!(s.palette, "spark");
+        assert_eq!(s.lang, Lang::Tr);
+        assert_eq!(s.transcript_pref, TranscriptPref::Auto);
+        assert_eq!(s.download_quality, DownloadQuality::Q1080);
+        assert_eq!(s.lang.code(), "tr");
+        assert_eq!(s.lang.label(), "Türkçe");
+    }
+
+    #[test]
+    fn samples_are_capped_and_deduped() {
+        let arr: Vec<String> = (0..10).map(|i| format!("\"@k{i}\"")).collect();
+        let raw = format!(r#"{{"samples":["@TED","@ted",{}]}}"#, arr.join(","));
+        let v: Value = serde_json::from_str(&raw).unwrap();
+        let s = Settings::from_value(&v);
+        assert_eq!(s.samples.len(), MAX_SAMPLES);
+        assert_eq!(s.samples[0], "@TED");
+        assert_eq!(s.samples[1], "@k0");
+        // Tekrar edenler (büyük/küçük harf duyarsız) elenir.
+        assert!(!s.samples.iter().any(|x| x == "@ted"));
+    }
 }

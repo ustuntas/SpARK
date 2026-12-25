@@ -227,6 +227,12 @@ pub fn parse_relative_tr(text: &str) -> Option<i64> {
     if t.contains("az") || t.contains("şimdi") || t.contains("yeni") || t.contains("henüz") {
         return Some(unix_now());
     }
+    if t == "dün" {
+        return Some(unix_now() - 86_400);
+    }
+    if t == "bugün" {
+        return Some(unix_now());
+    }
     let num: i64 = t
         .split_whitespace()
         .find_map(|w| w.trim_matches(|c: char| !c.is_ascii_digit()).parse().ok())?;
@@ -272,5 +278,42 @@ mod tests {
         assert_eq!(parse_duration("37:28"), Some(2248));
         assert_eq!(parse_duration("1:02:03"), Some(3723));
         assert_eq!(format_duration(2248), "37:28");
+    }
+
+    #[test]
+    fn duration_edges() {
+        assert_eq!(parse_duration("0:00"), Some(0));
+        assert_eq!(parse_duration(" 2:05 "), Some(125));
+        assert_eq!(parse_duration("abc"), None);
+        assert_eq!(parse_duration("1:2:3:4"), None);
+        assert_eq!(format_duration(0), "00:00");
+        assert_eq!(format_duration(3723), "1:02:03");
+    }
+
+    #[test]
+    fn iso_offsets_and_leap_day() {
+        assert_eq!(parse_iso("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(parse_iso("1970-01-01T01:00:00+01:00"), Some(0));
+        assert_eq!(parse_iso("1970-01-01T00:00:00-02:00"), Some(2 * 3600));
+        assert_eq!(parse_iso("bozuk"), None);
+        assert_eq!(
+            days_from_civil(2024, 2, 29),
+            days_from_civil(2024, 3, 1) - 1
+        );
+        assert_eq!(civil_from_days(days_from_civil(2024, 2, 29)), (2024, 2, 29));
+    }
+
+    #[test]
+    fn relative_tr_to_unix() {
+        let now = unix_now();
+        let two_days = parse_relative_tr("2 gün önce").unwrap();
+        assert!((now - two_days - 2 * 86_400).abs() <= 5);
+        let three_hours = parse_relative_tr("3 sa. önce").unwrap();
+        assert!((now - three_hours - 3 * 3600).abs() <= 5);
+        let yesterday = parse_relative_tr("dün").unwrap();
+        assert!((now - yesterday - 86_400).abs() <= 5);
+        assert!((parse_relative_tr("bugün").unwrap() - now).abs() <= 5);
+        assert!((parse_relative_tr("az önce").unwrap() - now).abs() <= 5);
+        assert!(parse_relative_tr("bilinmeyen").is_none());
     }
 }

@@ -1306,4 +1306,47 @@ de       German  vtt, json3
         assert_eq!(segs[0].text, "Merhaba dünya");
         assert_eq!(segs[1].start_ms, 1500);
     }
+
+    #[test]
+    fn vtt_parsing_and_timing() {
+        assert_eq!(parse_vtt_time("00:00:01.500"), Some(1500));
+        assert_eq!(parse_vtt_time("00:01.50"), Some(1500));
+        assert_eq!(parse_vtt_time("1:02:03.5"), Some(3_723_500));
+        assert_eq!(parse_vtt_time("bozuk"), None);
+        assert_eq!(
+            strip_vtt_tags("<c>Merhaba</c> <00:00:01.000>dünya"),
+            "Merhaba dünya"
+        );
+        let raw = "\
+WEBVTT
+Kind: captions
+Language: tr
+
+00:00:00.000 --> 00:00:01.500 align:start position:0%
+Merhaba <c>dünya</c>
+
+00:00:01.500 --> 00:00:03.000
+İkinci satır
+
+00:00:03.000 --> 00:00:04.000
+İkinci satır
+";
+        let segs = parse_vtt(raw);
+        assert_eq!(segs.len(), 2, "ardışık yinelenen satırlar tekilleşmeli");
+        assert_eq!(segs[0].start_ms, 0);
+        assert_eq!(segs[0].text, "Merhaba dünya");
+        assert_eq!(segs[1].start_ms, 1500);
+        assert_eq!(segs[1].text, "İkinci satır");
+    }
+
+    #[test]
+    fn download_percent_parsing() {
+        assert_eq!(
+            parse_percent("[download]  42.5% of 10.00MiB at 1.00MiB/s"),
+            Some(42.5)
+        );
+        assert_eq!(parse_percent("[download] 100% of 2.00MiB"), Some(100.0));
+        assert_eq!(parse_percent("[download] Destination: video.mp4"), None);
+        assert_eq!(parse_percent("ilerleme %50"), None);
+    }
 }
