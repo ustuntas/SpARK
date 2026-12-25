@@ -25,6 +25,25 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   yolu ve `Dene` kanalı, `Kolaj` kanal ekleme) `Ctrl+A / C / X / V` ile
   kopyala-yapıştır ve orta tuşla seçimden yapıştırma çalışır; `eframe`'in
   `clipboard` özelliği etkinleştirildi.
+- **Ayarlar → Yalnızca eğitim amaçlıdır bildirimi:** Ayarlar sayfasının sağ
+  sütununun başında, uygulamanın yalnızca eğitim/araştırma amacıyla
+  geliştirildiğini, medya içeriği barındırmadığını, telif koruması/DRM/erişim
+  kısıtlarını aşmadığını ve indirilen içeriklerden kullanıcının sorumlu
+  olduğunu belirten kart eklendi. Metin arayüz diline göre Türkçe ya da
+  İngilizce gösterilir (`i18n` tablosunda karşılığı vardır) ve `DISCLAIMER.md`
+  dosyasına yönlendirir.
+- **Ayarlar → Üyelikler kartı (CRUD + arama):** Abone olunan kanallar ayrı bir
+  kart altında listelenir; `Üyeliklerde ara…` kutusu başlık, handle, açıklama
+  ve anahtar kelimelerde Türkçe karakter ve büyük/küçük harf duyarsız canlı
+  süzme yapar (`subscriptions::filter`). Kanal adı / `@handle` / bağlantı
+  yazılan hap girdi ve `Ekle` düğmesiyle kanal arka planda çözülüp üyeliklere
+  eklenir; her satırdaki `Düzenle` görünen ad ve `@handle`'ı satır içinde
+  düzenlemeye (`subscriptions::update`, `@handle` biçimine normalleştirme),
+  `Çıkar` ise üyelikten çıkarmaya izin verir. Liste kendi kaydırma alanında
+  gösterilir; değişiklikler anında `subscriptions.json`'a yazılır, toast ile
+  bildirilir ve Kolaj tazelenir. Yeni `AppMsg::UpdateSubscription` olayı,
+  `subscriptions::normalize_handle/update/matches/filter` işlevleri ve
+  çeviriler eklendi.
 - **Yasal uyarı (yalnızca eğitim amaçlı):** `DISCLAIMER.md` eklendi (Türkçe +
   English): uygulamanın yalnızca eğitim/araştırma amacıyla geliştirildiği,
   hiçbir medya içeriği barındırmadığı, DRM/erişim kısıtlarını aşmadığı, telif
@@ -68,9 +87,10 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   yalnızca `@TED` ve `@TEDEd`; `Varsayılana dön` bu iki kanalı yazar.
   Ayarlar kartındaki düzenleme için eklenen boş satırlar artık ayar dosyasına
   yazılmıyor.
-- **Test kapsamı genişletildi:** birim testleri 21 → 45'e çıkarıldı; `text`,
-  `theme`, `library`, `date`, `settings`, `i18n`, `videos` ve `youtube`
-  modülleri için yeni testler eklendi.
+- **Test kapsamı genişletildi:** birim testleri 21 → 48'e çıkarıldı; `text`,
+  `theme`, `library`, `date`, `settings`, `i18n`, `videos`, `youtube` ve
+  `subscriptions` (handle normalleştirme, güncelleme, arama) modülleri için
+  yeni testler eklendi.
 
 ## [0.2.0] — 2026-12-25
 
