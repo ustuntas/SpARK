@@ -50,6 +50,13 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   `← Geri`, `Kanalı YouTube'da aç`, `Daha fazla yükle`, örnek çipler ve
   `Benzerlik / Abone` seçicisi ortak bileşenlere taşındı.
 
+### Değiştirilenler
+
+- **Dene kanalları varsayılanları:** fabrika ayarındaki hazır çipler artık
+  yalnızca `@TED` ve `@TEDEd`; `Varsayılana dön` bu iki kanalı yazar.
+  Ayarlar kartındaki düzenleme için eklenen boş satırlar artık ayar dosyasına
+  yazılmıyor.
+
 ## [0.2.0] — 2026-12-25
 
 İlk herkese açık sürüm (**SpARK v2**). Rust + `egui`/`eframe` ile yazılmış,

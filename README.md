@@ -42,8 +42,7 @@ vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarla
 Üstteki sekme çubuğu beş bölümden oluşur (`Alternatifler`, `Videolar`,
 `Kolaj`, `Kütüphane`, `Ayarlar`); alt başlık etkin sekmeye göre değişir ve
 başlık çubuğunda küçük bir **v2** rozeti bulunur. Boş sekmelerdeki **“Dene:”**
-çipleri Ayarlar → **Dene kanalları** kartından düzenlenir (varsayılan:
-`Veritasium`, `@AIStackEngineer`, `@alexander-hitt`).
+çipleri Ayarlar → **Dene kanalları** kartından düzenlenir (varsayılan: `@TED`, `@TEDEd`).
 
 ### 1. Alternatifler (v1 özellikleri)
 
@@ -202,8 +201,8 @@ kanalları**, sağda **Transkript ve indirme** ile **Araçlar**.
   da bağlantı…`). Başlık sağındaki `+ Kanal ekle` yeni satır ekler; 3'ten fazla
   satırda her satırın sağında `×` silme düğmesi çıkar. Değişiklikler anında
   `settings.json`'a yazılır; boş bırakılan satırlar çiplerde gizlenir.
-  `Varsayılana dön` listeyi fabrika değerlerine (`Veritasium`,
-  `@AIStackEngineer`, `@alexander-hitt`) döndürür.
+  `Varsayılana dön` listeyi fabrika değerlerine (`@TED`, `@TEDEd`)
+  döndürür.
 - **Transkript ve indirme** — `Altyazı dili` (`Otomatik`, `Türkçe`, `İngilizce`;
   tercih edilen dil yoksa sırayla diğerine düşülür), zaman damgaları anahtarı
   (Markdown dosyasındaki `[mm:ss]` damgaları), video indirme kalitesi
@@ -473,7 +472,7 @@ kaydedilir. Örnek:
   "transcript_pref": "auto",
   "timestamps": true,
   "download_quality": "1080",
-  "samples": ["Veritasium", "@AIStackEngineer", "@alexander-hitt"]
+  "samples": ["@TED", "@TEDEd"]
 }
 ```
 
@@ -486,7 +485,7 @@ kaydedilir. Örnek:
 | `transcript_pref` | `"auto"`, `"tr"`, `"en"` | `"auto"` |
 | `timestamps` | `true` / `false` | `true` |
 | `download_quality` | `"1080"`, `"720"`, `"best"` | `"1080"` |
-| `samples` | en çok 6 kanal girdisi (ad, `@handle` ya da bağlantı); boşlar atılır, tekrarlar (büyük/küçük harf duyarsız) ve kırpılmış boşluklar temizlenir; alan yoksa varsayılan 3 kanal, boş dizi ise çip yok | `["Veritasium", "@AIStackEngineer", "@alexander-hitt"]` |
+| `samples` | en çok 6 kanal girdisi (ad, `@handle` ya da bağlantı); boşlar atılır, tekrarlar (büyük/küçük harf duyarsız) ve kırpılmış boşluklar temizlenir; alan yoksa varsayılan 2 kanal (`@TED`, `@TEDEd`), boş dizi ise çip yok | `["@TED", "@TEDEd"]` |
 
 Bilinmeyen ya da bozuk alanlar varsayılana düşer; dosya yoksa tümüyle
 varsayılanlar kullanılır (`Settings::load` → `Settings::from_value`).

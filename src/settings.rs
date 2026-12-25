@@ -79,7 +79,7 @@ impl Default for Settings {
 }
 
 /// "Dene:" çipleri için varsayılan kanallar.
-pub const DEFAULT_SAMPLES: [&str; 3] = ["Veritasium", "@AIStackEngineer", "@alexander-hitt"];
+pub const DEFAULT_SAMPLES: [&str; 2] = ["@TED", "@TEDEd"];
 
 /// "Dene:" çipleri için en fazla girdi sayısı.
 pub const MAX_SAMPLES: usize = 6;
@@ -226,10 +226,7 @@ mod tests {
     #[test]
     fn defaults_include_samples() {
         let s = Settings::default();
-        assert_eq!(
-            s.samples,
-            vec!["Veritasium", "@AIStackEngineer", "@alexander-hitt"]
-        );
+        assert_eq!(s.samples, vec!["@TED", "@TEDEd"]);
     }
 
     #[test]
@@ -248,6 +245,6 @@ mod tests {
         assert!(Settings::from_value(&v).samples.is_empty());
         // Alan yoksa varsayılanlar.
         let v: Value = serde_json::from_str(r#"{}"#).unwrap();
-        assert_eq!(Settings::from_value(&v).samples.len(), 3);
+        assert_eq!(Settings::from_value(&v).samples, vec!["@TED", "@TEDEd"]);
     }
 }

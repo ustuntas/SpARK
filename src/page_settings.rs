@@ -792,7 +792,12 @@ impl SettingsPage {
             rows.push(String::new());
             changed = true;
         } else {
-            let next: Vec<String> = rows.iter().map(|s| s.trim().to_string()).collect();
+            // Düzenleme için eklenen boş satırlar ayarlara yazılmaz; yalnızca
+            // kullanıcı bir satırı doldurduğunda/boşalttığında değişiklik sayılır.
+            let mut next: Vec<String> = rows.iter().map(|s| s.trim().to_string()).collect();
+            while next.last().map(|s| s.is_empty()).unwrap_or(false) {
+                next.pop();
+            }
             if next != settings.samples {
                 settings.samples = next;
                 changed = true;
