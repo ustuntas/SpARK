@@ -9,6 +9,7 @@ use eframe::egui::{
     Painter, Rect, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, pos2, vec2,
 };
 
+use crate::i18n;
 use crate::theme::*;
 use crate::youtube::ChannelInfo;
 
@@ -828,6 +829,77 @@ pub fn paint_video_icon(painter: &Painter, center: egui::Pos2, size: f32, color:
     paint_play_icon(painter, center, s * 0.52, color);
 }
 
+/// Siyah ok ikonları: font gliflerine bağlı kalmadan (→ / ← / ↑ yerine)
+/// her dilde ve yazı tipinde düzgün görünmeleri için elle çizilir.
+pub fn paint_arrow_left(painter: &Painter, center: egui::Pos2, size: f32, color: Color32) {
+    let s = size;
+    let st = Stroke::new(1.7, color);
+    painter.line_segment(
+        [pos2(center.x + s, center.y), pos2(center.x - s, center.y)],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - s, center.y),
+            pos2(center.x - s * 0.15, center.y - s * 0.85),
+        ],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x - s, center.y),
+            pos2(center.x - s * 0.15, center.y + s * 0.85),
+        ],
+        st,
+    );
+}
+
+pub fn paint_arrow_right(painter: &Painter, center: egui::Pos2, size: f32, color: Color32) {
+    let s = size;
+    let st = Stroke::new(1.7, color);
+    painter.line_segment(
+        [pos2(center.x - s, center.y), pos2(center.x + s, center.y)],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x + s, center.y),
+            pos2(center.x + s * 0.15, center.y - s * 0.85),
+        ],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x + s, center.y),
+            pos2(center.x + s * 0.15, center.y + s * 0.85),
+        ],
+        st,
+    );
+}
+
+pub fn paint_arrow_up(painter: &Painter, center: egui::Pos2, size: f32, color: Color32) {
+    let s = size;
+    let st = Stroke::new(1.7, color);
+    painter.line_segment(
+        [pos2(center.x, center.y + s), pos2(center.x, center.y - s)],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x, center.y - s),
+            pos2(center.x - s * 0.85, center.y - s * 0.15),
+        ],
+        st,
+    );
+    painter.line_segment(
+        [
+            pos2(center.x, center.y - s),
+            pos2(center.x + s * 0.85, center.y - s * 0.15),
+        ],
+        st,
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Düğmeler ve modal
 // ---------------------------------------------------------------------------
@@ -866,10 +938,12 @@ enum ButtonKind {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum ButtonIcon {
+pub enum ButtonIcon {
     None,
     External,
     Check,
+    ArrowLeft,
+    ArrowUp,
 }
 
 /// Düğmelerin ortak çizimi. Tıklanma durumunu döndürür.
@@ -1042,6 +1116,12 @@ fn button_core(
             ButtonIcon::Check => {
                 paint_check(&painter, pos2(sx + icon_w * 0.5, cy), 9.0, label_color)
             }
+            ButtonIcon::ArrowLeft => {
+                paint_arrow_left(&painter, pos2(sx + icon_w * 0.5, cy), 5.0, label_color)
+            }
+            ButtonIcon::ArrowUp => {
+                paint_arrow_up(&painter, pos2(sx + icon_w * 0.5, cy), 5.0, label_color)
+            }
             ButtonIcon::None => {}
         }
         painter.galley(
@@ -1061,9 +1141,13 @@ fn button_core(
 /// çerçeveli "Üyesin" + onay işareti. Tıklanırsa `true`.
 pub fn sub_button(ui: &mut Ui, rect: Rect, id: &str, subscribed: bool, font_size: f32) -> bool {
     let (kind, label, icon) = if subscribed {
-        (ButtonKind::Subscribed, "Üyesin", ButtonIcon::Check)
+        (
+            ButtonKind::Subscribed,
+            i18n::tr("Üyesin"),
+            ButtonIcon::Check,
+        )
     } else {
-        (ButtonKind::Primary, "Üye ol", ButtonIcon::None)
+        (ButtonKind::Primary, i18n::tr("Üye ol"), ButtonIcon::None)
     };
     button_core(
         ui,
@@ -1167,6 +1251,35 @@ pub fn link_button(
         Id::unique(id),
         ButtonKind::AccentOutline,
         ButtonIcon::External,
+        enabled,
+        font_size,
+        false,
+    )
+}
+
+/// Simgeli ikincil/vurgulu düğme (örn. "← Geri", "↑ Üst dizin").
+pub fn icon_text_button(
+    ui: &mut Ui,
+    rect: Rect,
+    label: &str,
+    id: &str,
+    icon: ButtonIcon,
+    accent: bool,
+    enabled: bool,
+    font_size: f32,
+) -> bool {
+    let kind = if accent {
+        ButtonKind::AccentOutline
+    } else {
+        ButtonKind::Secondary
+    };
+    button_core(
+        ui,
+        rect,
+        label,
+        Id::unique(id),
+        kind,
+        icon,
         enabled,
         font_size,
         false,

@@ -13,10 +13,12 @@ use eframe::egui::{
     StrokeKind, TextureHandle, Ui, UiBuilder, pos2, vec2,
 };
 
+use crate::i18n;
 use crate::images::ImageLoader;
 use crate::library;
 use crate::settings::Settings;
 use crate::subscriptions::{self, Subscription};
+use crate::tf;
 use crate::theme::*;
 use crate::videos::{self, ChannelVideos, VideoItem};
 use crate::widgets::{self, AppMsg, PillIcon, PillOpts};
@@ -222,7 +224,7 @@ impl CollagePage {
                     key: k,
                     channel: s.channel.clone(),
                     state: LoadState::Loading {
-                        stage: "Videolar getiriliyor…".into(),
+                        stage: i18n::tr("Videolar getiriliyor…").into(),
                     },
                     transcripts: HashMap::new(),
                 });
@@ -281,7 +283,7 @@ impl CollagePage {
     fn refresh_channel(&mut self, ctx: &egui::Context, settings: &Settings, entry: usize) {
         let ch = self.channels.get_mut(entry).map(|e| {
             e.state = LoadState::Loading {
-                stage: "Videolar getiriliyor…".into(),
+                stage: i18n::tr("Videolar getiriliyor…").into(),
             };
             e.channel.clone()
         });
@@ -294,7 +296,7 @@ impl CollagePage {
         let channels: Vec<ChannelInfo> = self.channels.iter().map(|e| e.channel.clone()).collect();
         for e in self.channels.iter_mut() {
             e.state = LoadState::Loading {
-                stage: "Videolar getiriliyor…".into(),
+                stage: i18n::tr("Videolar getiriliyor…").into(),
             };
         }
         for ch in channels {
@@ -306,13 +308,15 @@ impl CollagePage {
 
     fn start_resolve(&mut self, ctx: &egui::Context, query: &str, outbox: &mut Vec<AppMsg>) {
         if self.resolve_rx.is_some() {
-            outbox.push(AppMsg::Toast("Kanal aranıyor, lütfen bekleyin".into()));
+            outbox.push(AppMsg::Toast(
+                i18n::tr("Kanal aranıyor, lütfen bekleyin").into(),
+            ));
             return;
         }
         let q = query.trim().to_string();
         if q.is_empty() {
             outbox.push(AppMsg::Toast(
-                "Bir kanal adı, @handle ya da bağlantı yazın".into(),
+                i18n::tr("Bir kanal adı, @handle ya da bağlantı yazın").into(),
             ));
             self.focus_input = true;
             return;
@@ -338,7 +342,7 @@ impl CollagePage {
     ) {
         if self.job.is_some() {
             outbox.push(AppMsg::Toast(
-                "Zaten bir işlem sürüyor, lütfen bekleyin".into(),
+                i18n::tr("Zaten bir işlem sürüyor, lütfen bekleyin").into(),
             ));
             return;
         }
@@ -352,7 +356,7 @@ impl CollagePage {
         self.job = Some(JobState {
             key: key.to_string(),
             video_id: video.id.clone(),
-            stage: "Transkript hazırlanıyor…".into(),
+            stage: i18n::tr("Transkript hazırlanıyor…").into(),
         });
         let (tx, rx) = mpsc::channel::<JobMsg>();
         self.job_rx = Some(rx);
@@ -368,14 +372,14 @@ impl CollagePage {
                 .and_then(|tr| {
                     let path = library::save_transcript(&channel, &video, &topics, &tr, &settings)?;
                     let md = std::fs::read_to_string(&path).unwrap_or_default();
-                    let meta = format!(
+                    let meta = tf!(
                         "{} · {} ({})",
                         channel.title,
                         tr.lang_label,
                         if tr.auto {
-                            "otomatik altyazı"
+                            i18n::tr("otomatik altyazı")
                         } else {
-                            "elle eklenmiş altyazı"
+                            i18n::tr("elle eklenmiş altyazı")
                         }
                     );
                     Ok(JobOk { path, md, meta })
@@ -403,7 +407,9 @@ impl CollagePage {
         };
         match library::read_transcript(&ti.path) {
             Ok(md) => {
-                let lang = md_meta(&md, "Altyazı dili").unwrap_or_else(|| "transkript".to_string());
+                let lang = md_meta(&md, "Altyazı dili")
+                    .map(|l| i18n::localize_meta(&l))
+                    .unwrap_or_else(|| i18n::tr("transkript").to_string());
                 let meta = format!("{} · {}", chan_name(&e.channel), lang);
                 self.modal_guard = true;
                 self.modal = Some(Modal::Transcript {
@@ -416,7 +422,7 @@ impl CollagePage {
             Err(err) => {
                 self.modal_guard = true;
                 self.modal = Some(Modal::Message {
-                    title: "Transkript okunamadı".into(),
+                    title: i18n::tr("Transkript okunamadı").into(),
                     message: err,
                 });
             }
@@ -467,17 +473,16 @@ impl CollagePage {
                             self.input.clear();
                             outbox.push(AppMsg::AddSubscription(Box::new(ch)));
                         }
-                        Err(e) => outbox.push(AppMsg::Toast(format!(
-                            "Kanal bulunamadı: {}",
-                            short(&e, 80)
-                        ))),
+                        Err(e) => {
+                            outbox.push(AppMsg::Toast(tf!("Kanal bulunamadı: {}", short(&e, 80))))
+                        }
                     }
                 }
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
                     self.resolve_rx = None;
                     outbox.push(AppMsg::Toast(
-                        "Kanal araması beklenmedik şekilde kapandı".into(),
+                        i18n::tr("Kanal araması beklenmedik şekilde kapandı").into(),
                     ));
                 }
             }
@@ -510,7 +515,7 @@ impl CollagePage {
             self.job_rx = None;
             self.job = None;
             outbox.push(AppMsg::Toast(
-                "Transkript işi beklenmedik şekilde kapandı".into(),
+                i18n::tr("Transkript işi beklenmedik şekilde kapandı").into(),
             ));
         }
         if let Some(d) = done {
@@ -536,12 +541,12 @@ impl CollagePage {
                         .and_then(|n| n.to_str())
                         .unwrap_or("transkript.md")
                         .to_string();
-                    outbox.push(AppMsg::Toast(format!("Transkript kaydedildi: {name}")));
+                    outbox.push(AppMsg::Toast(tf!("Transkript kaydedildi: {}", name)));
                 }
                 Err(e) => {
                     self.modal_guard = true;
                     self.modal = Some(Modal::Message {
-                        title: "Transkript alınamadı".into(),
+                        title: i18n::tr("Transkript alınamadı").into(),
                         message: e,
                     });
                 }
@@ -580,8 +585,8 @@ impl CollagePage {
             &mut self.input,
             PillOpts {
                 id: "col-input",
-                hint: "Üye olmak için kanal adı, @handle ya da bağlantı…",
-                button: Some("Üye ol"),
+                hint: i18n::tr("Üye olmak için kanal adı, @handle ya da bağlantı…"),
+                button: Some(i18n::tr("Üye ol")),
                 icon: PillIcon::Search,
                 loading: adding,
                 font_size: 13.5,
@@ -599,8 +604,15 @@ impl CollagePage {
             pos2(area.right() - 92.0, area.top() + 5.0),
             vec2(92.0, 36.0),
         );
-        let refresh_clicked =
-            widgets::subtle_button(ui, refresh_rect, "Yenile", "col-refresh", false, true, 12.0);
+        let refresh_clicked = widgets::subtle_button(
+            ui,
+            refresh_rect,
+            i18n::tr("Yenile"),
+            "col-refresh",
+            false,
+            true,
+            12.0,
+        );
         let mut n_videos = 0usize;
         let mut n_tr = 0usize;
         for e in &self.channels {
@@ -613,10 +625,10 @@ impl CollagePage {
             }
         }
         let stats = format!(
-            "{} kanal  ·  {} video  ·  {} transkript",
-            subs.len(),
-            n_videos,
-            n_tr
+            "{}  ·  {}  ·  {}",
+            i18n::count(subs.len(), "kanal", "channel", "channels"),
+            i18n::count(n_videos, "video", "video", "videos"),
+            i18n::count(n_tr, "transkript", "transcript", "transcripts")
         );
         let sg = widgets::g_elide(
             &painter,
@@ -672,13 +684,15 @@ impl CollagePage {
         painter.text(
             pos2(cx, card.top() + 112.0),
             Align2::CENTER_CENTER,
-            "Henüz üye olduğun kanal yok",
+            i18n::tr("Henüz üye olduğun kanal yok"),
             font_semi(16.5),
             p.text_primary,
         );
         let g = widgets::g_wrap_centered(
             &painter,
-            "Yukarıdaki kutuya bir kanal adı yazıp Üye ol'a bas; son 10 videosu burada transkriptleriyle birlikte kolaj olarak görünsün.",
+            i18n::tr(
+                "Yukarıdaki kutuya bir kanal adı yazıp Üye ol'a bas; son 10 videosu burada transkriptleriyle birlikte kolaj olarak görünsün.",
+            ),
             font_regular(12.5),
             p.text_muted,
             cw - 64.0,
@@ -697,7 +711,7 @@ impl CollagePage {
         let mut clicked: Option<String> = None;
         if !samples.is_empty() {
             let chip_font = font_semi(12.0);
-            let label = "Dene:";
+            let label = i18n::tr("Dene:");
             let lw = measure_text(&painter, label, font_regular(12.0)).x;
             let widths: Vec<f32> = samples
                 .iter()
@@ -785,7 +799,7 @@ impl CollagePage {
                 ColAction::OpenYoutube { video_id, title } => {
                     outbox.push(AppMsg::OpenUrl(
                         library::transcript_url(&video_id),
-                        format!("{} · YouTube'da açılıyor", short(&title, 48)),
+                        tf!("{} · YouTube'da açılıyor", short(&title, 48)),
                     ));
                 }
                 ColAction::Extract { entry, slot } => {
@@ -809,7 +823,7 @@ impl CollagePage {
                     {
                         outbox.push(AppMsg::OpenUrl(
                             e.channel.url.clone(),
-                            format!("{} · YouTube'da açılıyor", chan_name(&e.channel)),
+                            tf!("{} · YouTube'da açılıyor", chan_name(&e.channel)),
                         ));
                     }
                 }
@@ -941,7 +955,7 @@ impl CollagePage {
                     if widgets::subtle_button(
                         ui,
                         b1,
-                        "Dosyayı aç",
+                        i18n::tr("Dosyayı aç"),
                         "col-modal-open",
                         true,
                         true,
@@ -953,7 +967,7 @@ impl CollagePage {
                     if widgets::subtle_button(
                         ui,
                         b2,
-                        "Klasörde göster",
+                        i18n::tr("Klasörde göster"),
                         "col-modal-reveal",
                         false,
                         true,
@@ -961,7 +975,7 @@ impl CollagePage {
                     ) {
                         library::reveal_in_file_manager(&path);
                     }
-                    let wc = format!("{} kelime", md.split_whitespace().count());
+                    let wc = i18n::count(md.split_whitespace().count(), "kelime", "word", "words");
                     pr.text(
                         pos2(cw - 28.0, div_y + 29.0),
                         Align2::RIGHT_CENTER,
@@ -1049,7 +1063,14 @@ impl CollagePage {
                     pr.galley(pos2(cx, 136.0), mg.clone(), p.text_secondary);
                     let btn =
                         Rect::from_min_size(pos2(cx - 70.0, 136.0 + mh + 30.0), vec2(140.0, 40.0));
-                    if widgets::primary_button(ui, btn, "Kapat", "col-msg-close", true, 13.0) {
+                    if widgets::primary_button(
+                        ui,
+                        btn,
+                        i18n::tr("Kapat"),
+                        "col-msg-close",
+                        true,
+                        13.0,
+                    ) {
                         close_clicked = true;
                     }
                 });
@@ -1155,7 +1176,7 @@ fn paint_section(
     if widgets::subtle_button(
         ui,
         unsub_rect,
-        "Üyelikten çık",
+        i18n::tr("Üyelikten çık"),
         &format!("col-unsub-{}", e.key),
         false,
         true,
@@ -1217,24 +1238,33 @@ fn paint_section(
     // Meta satırı
     let mut meta_parts: Vec<String> = Vec::new();
     if !e.channel.subs_text.is_empty() {
-        meta_parts.push(e.channel.subs_text.clone());
+        meta_parts.push(i18n::localize_stat(&e.channel.subs_text));
     }
     if !e.channel.videos_text.is_empty() {
-        meta_parts.push(e.channel.videos_text.clone());
+        meta_parts.push(i18n::localize_stat(&e.channel.videos_text));
     }
     match &e.state {
         LoadState::Ready(v) => {
-            meta_parts.push(format!("son {} video", v.len()));
+            meta_parts.push(format!(
+                "{} {}",
+                i18n::tr("son"),
+                i18n::count(v.len(), "video", "video", "videos")
+            ));
             let tr_count = v
                 .iter()
                 .filter(|x| e.transcripts.contains_key(&x.id))
                 .count();
             if tr_count > 0 {
-                meta_parts.push(format!("{tr_count} transkript"));
+                meta_parts.push(i18n::count(
+                    tr_count,
+                    "transkript",
+                    "transcript",
+                    "transcripts",
+                ));
             }
         }
-        LoadState::Loading { .. } => meta_parts.push("videolar getiriliyor…".to_string()),
-        LoadState::Error(_) => meta_parts.push("videolar alınamadı".to_string()),
+        LoadState::Loading { .. } => meta_parts.push(i18n::tr("videolar getiriliyor…").to_string()),
+        LoadState::Error(_) => meta_parts.push(i18n::tr("videolar alınamadı").to_string()),
     }
     let meta = meta_parts.join("  ·  ");
     let mg = widgets::g_elide(&painter, &meta, font_regular(11.5), p.text_muted, title_max);
@@ -1311,7 +1341,7 @@ fn paint_section(
             painter.text(
                 pos2(ttx, body.top() + 42.0),
                 Align2::LEFT_CENTER,
-                "Videolar alınamadı",
+                i18n::tr("Videolar alınamadı"),
                 font_semi(14.5),
                 p.text_primary,
             );
@@ -1325,7 +1355,7 @@ fn paint_section(
             if widgets::primary_button(
                 ui,
                 retry,
-                "Tekrar dene",
+                i18n::tr("Tekrar dene"),
                 &format!("col-retry-{}", e.key),
                 true,
                 12.0,
@@ -1348,7 +1378,7 @@ fn paint_section(
             painter.text(
                 body.center(),
                 Align2::CENTER_CENTER,
-                "Bu kanalda video bulunamadı",
+                i18n::tr("Bu kanalda video bulunamadı"),
                 font_semi(13.5),
                 p.text_secondary,
             );
@@ -1424,7 +1454,7 @@ fn paint_tile(
             vec2(ext_s, ext_s),
         );
         let bf = font_semi(9.0);
-        let blabel = "TRANSKRİPT";
+        let blabel = i18n::tr("TRANSKRİPT");
         let bw = measure_text(&painter, blabel, bf.clone()).x + 18.0;
         let badge = Rect::from_min_size(
             pos2(ext_rect.left() - 8.0 - bw, tile.top() + 13.0),
@@ -1640,7 +1670,7 @@ fn paint_tile(
         );
         meta_right_limit = pr.left() - 8.0;
     } else if tr.is_some() {
-        let label = "Transkript";
+        let label = i18n::tr("Transkript");
         let tw = measure_text(&painter, label, font_semi(pill_font)).x;
         let pw = (tw + 18.0).min(max_pill_w);
         let pr = Rect::from_min_size(pos2(ext_rect.left() - 6.0 - pw, row_top), vec2(pw, row_h));
@@ -1677,7 +1707,7 @@ fn paint_tile(
         }
         meta_right_limit = pr.left() - 8.0;
     } else {
-        let label = "Transkript çıkar";
+        let label = i18n::tr("Transkript çıkar");
         let tw = measure_text(&painter, label, font_semi(pill_font)).x;
         let pw = (tw + 20.0).min(max_pill_w);
         let pr = Rect::from_min_size(pos2(ext_rect.left() - 6.0 - pw, row_top), vec2(pw, row_h));
@@ -1769,7 +1799,7 @@ fn paint_tile(
             parts.push(pl);
         }
         if hero && !v.views_text.is_empty() {
-            parts.push(v.views_text.clone());
+            parts.push(i18n::localize_stat(&v.views_text));
         }
         parts.join("  ·  ")
     };

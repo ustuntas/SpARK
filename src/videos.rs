@@ -18,7 +18,9 @@ use serde_json::{Value, json};
 
 use crate::date;
 use crate::http;
+use crate::i18n;
 use crate::settings::TranscriptPref;
+use crate::tf;
 use crate::youtube::{self, ChannelInfo};
 
 const MAX_INITIAL_VIDEOS: usize = 240;
@@ -81,7 +83,7 @@ pub fn fetch_channel_videos(
     channel: &ChannelInfo,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<ChannelVideos, String> {
-    progress("Kanal videoları getiriliyor…");
+    progress(i18n::tr("Kanal videoları getiriliyor…"));
     let base_url = if !channel.id.is_empty() {
         format!("https://www.youtube.com/channel/{}/videos", channel.id)
     } else {
@@ -89,7 +91,7 @@ pub fn fetch_channel_videos(
     };
     let html = http::get_text(&base_url)?;
     let mut page = parse_videos_html(&html).ok_or_else(|| {
-        "Kanalın video listesi ayrıştırılamadı. Kanalda video olmayabilir.".to_string()
+        i18n::tr("Kanalın video listesi ayrıştırılamadı. Kanalda video olmayabilir.").to_string()
     })?;
 
     // RSS akışı: son ~15 video için kesin yayın tarihi ve görüntülenme sayısı.
@@ -130,7 +132,7 @@ pub fn fetch_channel_videos(
         if guard > 12 {
             break;
         }
-        progress(&format!(
+        progress(&tf!(
             "Daha eski videolar getiriliyor… ({} video)",
             all.len()
         ));
@@ -168,7 +170,7 @@ pub fn fetch_more_videos(
     let Some(token) = state.continuation.clone() else {
         return Ok((Vec::new(), None));
     };
-    progress("Daha fazla video getiriliyor…");
+    progress(i18n::tr("Daha fazla video getiriliyor…"));
     let (items, next) = fetch_continuation(&state.api_key, &state.client_version, &token)?;
     Ok((items, next))
 }
@@ -205,7 +207,7 @@ fn fetch_continuation(
     });
     let resp = http::post_json(&url, &body.to_string())?;
     let data: Value =
-        serde_json::from_str(&resp).map_err(|e| format!("Devam yanıtı çözümlenemedi: {e}"))?;
+        serde_json::from_str(&resp).map_err(|e| tf!("Devam yanıtı çözümlenemedi: {}", e))?;
 
     let mut items: Vec<&Value> = Vec::new();
     collect_arrays(&data, "continuationItems", &mut items);
@@ -470,7 +472,7 @@ fn build_video_item(
     {
         views_text
     } else {
-        format!("{views_text} görüntüleme")
+        format!("{views_text} {}", i18n::tr("görüntüleme"))
     };
     VideoItem {
         thumb_url: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
@@ -664,22 +666,22 @@ fn tr_lang_name(code: &str) -> &'static str {
         .unwrap_or("")
         .to_lowercase();
     match base.as_str() {
-        "tr" => "Türkçe",
-        "en" => "İngilizce",
-        "de" => "Almanca",
-        "fr" => "Fransızca",
-        "es" => "İspanyolca",
-        "it" => "İtalyanca",
-        "pt" => "Portekizce",
-        "ru" => "Rusça",
-        "ar" => "Arapça",
-        "ja" => "Japonca",
-        "ko" => "Korece",
-        "zh" => "Çince",
-        "nl" => "Felemenkçe",
-        "pl" => "Lehçe",
-        "uk" => "Ukraynaca",
-        "fa" => "Farsça",
+        "tr" => i18n::tr("Türkçe"),
+        "en" => i18n::tr("İngilizce"),
+        "de" => i18n::tr("Almanca"),
+        "fr" => i18n::tr("Fransızca"),
+        "es" => i18n::tr("İspanyolca"),
+        "it" => i18n::tr("İtalyanca"),
+        "pt" => i18n::tr("Portekizce"),
+        "ru" => i18n::tr("Rusça"),
+        "ar" => i18n::tr("Arapça"),
+        "ja" => i18n::tr("Japonca"),
+        "ko" => i18n::tr("Korece"),
+        "zh" => i18n::tr("Çince"),
+        "nl" => i18n::tr("Felemenkçe"),
+        "pl" => i18n::tr("Lehçe"),
+        "uk" => i18n::tr("Ukraynaca"),
+        "fa" => i18n::tr("Farsça"),
         _ => "",
     }
 }
@@ -757,12 +759,12 @@ fn run_list_subs(video_id: &str) -> Result<String, String> {
             &format!("https://www.youtube.com/watch?v={video_id}"),
         ])
         .output()
-        .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("yt-dlp çalıştırılamadı: {}", e))?;
     let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     if stdout.trim().is_empty() && !output.status.success() {
-        let msg = stderr.lines().last().unwrap_or("bilinmeyen hata");
-        return Err(format!("Altyazı listesi alınamadı: {msg}"));
+        let msg = stderr.lines().last().unwrap_or(i18n::tr("bilinmeyen hata"));
+        return Err(tf!("Altyazı listesi alınamadı: {}", msg));
     }
     Ok(stdout)
 }
@@ -843,7 +845,7 @@ fn run_ytdlp_subs(video_id: &str, code: &str, dir: &Path) -> Result<PathBuf, Str
             &url,
         ])
         .output()
-        .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("yt-dlp çalıştırılamadı: {}", e))?;
 
     // Başarısız olsa bile dosya yazılmış olabilir; dizini kontrol et.
     let mut best: Option<PathBuf> = None;
@@ -877,8 +879,8 @@ fn run_ytdlp_subs(video_id: &str, code: &str, dir: &Path) -> Result<PathBuf, Str
         .lines()
         .rev()
         .find(|l| l.contains("ERROR") || !l.trim().is_empty())
-        .unwrap_or("bilinmeyen hata");
-    Err(format!("Altyazı indirilemedi: {}", msg.trim()))
+        .unwrap_or(i18n::tr("bilinmeyen hata"));
+    Err(tf!("Altyazı indirilemedi: {}", msg.trim()))
 }
 
 /// Bir videonun transkriptini getirir (önce `--list-subs` ile özgün altyazı
@@ -889,18 +891,20 @@ pub fn fetch_transcript(
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<Transcript, String> {
     if yt_dlp_version().is_none() {
-        return Err(
-            "Transkript için `yt-dlp` kurulu olmalı (örn. `sudo pacman -S yt-dlp`).".into(),
-        );
+        return Err(i18n::tr(
+            "Transkript için `yt-dlp` kurulu olmalı (örn. `sudo pacman -S yt-dlp`).",
+        )
+        .into());
     }
-    progress("Altyazı dilleri kontrol ediliyor…");
+    progress(i18n::tr("Altyazı dilleri kontrol ediliyor…"));
     let listing = run_list_subs(video_id)?;
     let cat = parse_sub_listing(&listing);
     let candidates = ordered_candidates(&cat, pref);
     if candidates.is_empty() {
-        return Err(
-            "Bu videoda altyazı bulunamadı (ne elle eklenmiş ne otomatik altyazı var).".into(),
-        );
+        return Err(i18n::tr(
+            "Bu videoda altyazı bulunamadı (ne elle eklenmiş ne otomatik altyazı var).",
+        )
+        .into());
     }
 
     let tmp = std::env::temp_dir().join(format!(
@@ -909,12 +913,12 @@ pub fn fetch_transcript(
         date::unix_now()
     ));
     let _ = std::fs::remove_dir_all(&tmp);
-    std::fs::create_dir_all(&tmp).map_err(|e| format!("Geçici dizin oluşturulamadı: {e}"))?;
+    std::fs::create_dir_all(&tmp).map_err(|e| tf!("Geçici dizin oluşturulamadı: {}", e))?;
 
     let mut last_err = String::new();
     let mut result: Option<Transcript> = None;
     for cand in candidates.iter().take(4) {
-        progress(&format!("Altyazı indiriliyor: {}…", cand.label));
+        progress(&tf!("Altyazı indiriliyor: {}…", cand.label));
         for f in std::fs::read_dir(&tmp).into_iter().flatten().flatten() {
             let _ = std::fs::remove_file(f.path());
         }
@@ -927,7 +931,7 @@ pub fn fetch_transcript(
                     parse_vtt(&raw)
                 };
                 if segments.is_empty() {
-                    last_err = "Altyazı dosyası boş görünüyor.".to_string();
+                    last_err = i18n::tr("Altyazı dosyası boş görünüyor.").to_string();
                     continue;
                 }
                 result = Some(Transcript {
@@ -947,7 +951,7 @@ pub fn fetch_transcript(
     let _ = std::fs::remove_dir_all(&tmp);
     result.ok_or_else(|| {
         if last_err.is_empty() {
-            "Transkript alınamadı.".to_string()
+            i18n::tr("Transkript alınamadı.").to_string()
         } else {
             last_err
         }
@@ -1085,14 +1089,15 @@ pub fn download_video(
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<PathBuf, String> {
     if yt_dlp_version().is_none() {
-        return Err(
-            "Video indirmek için `yt-dlp` kurulu olmalı (örn. `sudo pacman -S yt-dlp`).".into(),
-        );
+        return Err(i18n::tr(
+            "Video indirmek için `yt-dlp` kurulu olmalı (örn. `sudo pacman -S yt-dlp`).",
+        )
+        .into());
     }
-    std::fs::create_dir_all(dir).map_err(|e| format!("Video dizini oluşturulamadı: {e}"))?;
+    std::fs::create_dir_all(dir).map_err(|e| tf!("Video dizini oluşturulamadı: {}", e))?;
     let template = format!("{}/%(title).90s [%(id)s].%(ext)s", dir.display());
     let url = format!("https://www.youtube.com/watch?v={video_id}");
-    progress("Video indiriliyor…");
+    progress(i18n::tr("Video indiriliyor…"));
     let mut child = Command::new(yt_dlp_bin())
         .args([
             "--newline",
@@ -1110,7 +1115,7 @@ pub fn download_video(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("yt-dlp çalıştırılamadı: {}", e))?;
 
     let mut last_lines: Vec<String> = Vec::new();
     if let Some(stdout) = child.stdout.take() {
@@ -1121,25 +1126,23 @@ pub fn download_video(
                 last_lines.remove(0);
             }
             if let Some(pct) = parse_percent(&line) {
-                progress(&format!("Video indiriliyor… %{pct:.0}"));
+                progress(&tf!("Video indiriliyor… %{}", format!("{:.0}", pct)));
             } else if line.contains("[Merger]") || line.contains("[VideoRemuxer]") {
-                progress("Video birleştiriliyor…");
+                progress(i18n::tr("Video birleştiriliyor…"));
             } else if line.contains("[ExtractAudio]") {
-                progress("Ses işleniyor…");
+                progress(i18n::tr("Ses işleniyor…"));
             }
         }
     }
-    let status = child
-        .wait()
-        .map_err(|e| format!("yt-dlp beklenemedi: {e}"))?;
+    let status = child.wait().map_err(|e| tf!("yt-dlp beklenemedi: {}", e))?;
     if !status.success() {
         let err = last_lines
             .iter()
             .rev()
             .find(|l| l.contains("ERROR"))
             .cloned()
-            .unwrap_or_else(|| "bilinmeyen hata".to_string());
-        return Err(format!("Video indirilemedi: {err}"));
+            .unwrap_or_else(|| i18n::tr("bilinmeyen hata").to_string());
+        return Err(tf!("Video indirilemedi: {}", err));
     }
     // İndirilen dosyayı bul: adında [video_id] geçen en güncel dosya.
     let mut found: Option<(std::time::SystemTime, PathBuf)> = None;
@@ -1164,7 +1167,7 @@ pub fn download_video(
     }
     found
         .map(|(_, p)| p)
-        .ok_or_else(|| "İndirme tamamlandı ancak dosya bulunamadı.".to_string())
+        .ok_or_else(|| i18n::tr("İndirme tamamlandı ancak dosya bulunamadı.").to_string())
 }
 
 fn parse_percent(line: &str) -> Option<f32> {
@@ -1199,7 +1202,7 @@ pub struct VideoMeta {
 /// `yt-dlp --print` ile alır (yalnızca komut satırı yardımcıları için).
 pub fn fetch_video_meta(id_or_url: &str) -> Result<VideoMeta, String> {
     if yt_dlp_version().is_none() {
-        return Err("Bu işlem için `yt-dlp` gerekli.".into());
+        return Err(i18n::tr("Bu işlem için `yt-dlp` gerekli.").into());
     }
     let url = if id_or_url.contains("://") {
         id_or_url.to_string()
@@ -1216,15 +1219,15 @@ pub fn fetch_video_meta(id_or_url: &str) -> Result<VideoMeta, String> {
             &url,
         ])
         .output()
-        .map_err(|e| format!("yt-dlp çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("yt-dlp çalıştırılamadı: {}", e))?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let msg = err
             .lines()
             .rev()
             .find(|l| !l.trim().is_empty())
-            .unwrap_or("bilinmeyen hata");
-        return Err(format!("Video bilgisi alınamadı: {msg}"));
+            .unwrap_or(i18n::tr("bilinmeyen hata"));
+        return Err(tf!("Video bilgisi alınamadı: {}", msg));
     }
     let line = String::from_utf8_lossy(&out.stdout)
         .lines()

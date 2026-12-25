@@ -25,7 +25,7 @@ mekanizmayı anlattığı için değiştirilmez.
 | `scripts/install.sh` | Release'ten indirip kuran dağıtım betiği |
 | `scripts/package-release.sh` | Yerel release paketi (`dist/…tar.gz + .sha256`) |
 | `scripts/publish-github.sh` | Depoyu oluşturma, yer tutucuları doldurma, push + etiket |
-| `docs/screenshots/` | README için ekran görüntüleri |
+| `docs/screenshots/` | README için ekran görüntüleri (Türkçe ve İngilizce arayüz) |
 | `docs/PUBLISHING.md` | Bu belge |
 
 ## Yayımlamak için gereken bilgiler

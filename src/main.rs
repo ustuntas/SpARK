@@ -1,6 +1,7 @@
 mod app;
 mod date;
 mod http;
+mod i18n;
 mod images;
 mod library;
 mod page_collage;

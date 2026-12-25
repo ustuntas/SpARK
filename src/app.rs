@@ -15,6 +15,7 @@ use eframe::egui::{
 use fuzzy_matcher::FuzzyMatcher;
 use fuzzy_matcher::skim::SkimMatcherV2;
 
+use crate::i18n;
 use crate::images::ImageLoader;
 use crate::page_collage::CollagePage;
 use crate::page_library::LibraryPage;
@@ -23,6 +24,7 @@ use crate::page_videos::VideosPage;
 use crate::settings::{Settings, ThemeMode};
 use crate::subscriptions::{self, Subscription};
 use crate::text;
+use crate::tf;
 use crate::theme::*;
 use crate::widgets::*;
 use crate::youtube::{self, Alternative, SearchOutcome};
@@ -95,21 +97,21 @@ impl Tab {
 
     fn label(self) -> &'static str {
         match self {
-            Tab::Alternatives => "Alternatifler",
-            Tab::Videos => "Videolar",
-            Tab::Collage => "Kolaj",
-            Tab::Library => "Kütüphane",
-            Tab::Settings => "Ayarlar",
+            Tab::Alternatives => i18n::tr("Alternatifler"),
+            Tab::Videos => i18n::tr("Videolar"),
+            Tab::Collage => i18n::tr("Kolaj"),
+            Tab::Library => i18n::tr("Kütüphane"),
+            Tab::Settings => i18n::tr("Ayarlar"),
         }
     }
 
     fn subtitle(self) -> &'static str {
         match self {
-            Tab::Alternatives => "Kanal Alternatifleri",
-            Tab::Videos => "Video Listesi ve Transkript",
-            Tab::Collage => "Abonelikler · Son 10 video kolajı",
-            Tab::Library => "Kitaplık",
-            Tab::Settings => "Ayarlar",
+            Tab::Alternatives => i18n::tr("Kanal Alternatifleri"),
+            Tab::Videos => i18n::tr("Video Listesi ve Transkript"),
+            Tab::Collage => i18n::tr("Abonelikler · Son 10 video kolajı"),
+            Tab::Library => i18n::tr("Kitaplık"),
+            Tab::Settings => i18n::tr("Ayarlar"),
         }
     }
 }
@@ -140,6 +142,7 @@ pub struct SpARKApp {
 impl SpARKApp {
     pub fn new(ctx: &egui::Context) -> Self {
         let settings = Settings::load();
+        crate::i18n::set_lang(settings.lang);
         set_theme(ctx, settings.theme == ThemeMode::Light, &settings.palette);
         Self {
             phase: Phase::Idle,
@@ -201,9 +204,10 @@ impl SpARKApp {
                     }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        done = Some(Err(
-                            "Arama arka plan görevi beklenmedik şekilde kapandı.".into()
-                        ));
+                        done = Some(Err(i18n::tr(
+                            "Arama arka plan görevi beklenmedik şekilde kapandı.",
+                        )
+                        .into()));
                         break;
                     }
                 }
@@ -217,7 +221,7 @@ impl SpARKApp {
                     self.outcome = Some(out);
                     self.phase = Phase::Ready;
                     if n == 0 {
-                        self.set_toast("Bu kanala yakın bir alternatif bulunamadı");
+                        self.set_toast(i18n::tr("Bu kanala yakın bir alternatif bulunamadı"));
                     }
                 }
                 Err(e) => {
@@ -233,7 +237,7 @@ impl SpARKApp {
     fn start_search(&mut self, ctx: &egui::Context) {
         let query = self.input.trim().to_string();
         if query.is_empty() {
-            self.set_toast("Bir kanal adı, @handle ya da bağlantı yazın");
+            self.set_toast(i18n::tr("Bir kanal adı, @handle ya da bağlantı yazın"));
             self.focus_search = true;
             return;
         }
@@ -245,7 +249,9 @@ impl SpARKApp {
     /// kendi alternatifleri aranır. Mevcut sonuç "Geri" için geçmişe itilir.
     fn drill_into(&mut self, ctx: &egui::Context, ch: &crate::youtube::ChannelInfo) {
         let Some(query) = youtube::followup_query(ch) else {
-            self.set_toast("Bu kanalın alternatiflerini aramak için yeterli bilgi yok");
+            self.set_toast(i18n::tr(
+                "Bu kanalın alternatiflerini aramak için yeterli bilgi yok",
+            ));
             return;
         };
         if let Some(out) = self.outcome.take() {
@@ -279,7 +285,7 @@ impl SpARKApp {
     fn run_query(&mut self, ctx: &egui::Context, query: String) {
         self.last_query = Some(query.clone());
         self.phase = Phase::Loading {
-            stage: "Kanal bilgileri alınıyor…".to_string(),
+            stage: i18n::tr("Kanal bilgileri alınıyor…").to_string(),
             started: Instant::now(),
         };
         self.outcome = None;
@@ -321,9 +327,9 @@ impl SpARKApp {
                 return;
             }
             self.collage.on_enter();
-            self.set_toast(&format!("Üye olundu: {} · Kolaj sekmesinde", ch.title));
+            self.set_toast(&tf!("Üye olundu: {} · Kolaj sekmesinde", ch.title));
         } else {
-            self.set_toast(&format!("Zaten üyesiniz: {}", ch.title));
+            self.set_toast(&tf!("Zaten üyesiniz: {}", ch.title));
         }
     }
 
@@ -334,7 +340,7 @@ impl SpARKApp {
                     self.set_toast(&e);
                     return;
                 }
-                self.set_toast(&format!("Üyelikten çıkıldı: {}", ch.title));
+                self.set_toast(&tf!("Üyelikten çıkıldı: {}", ch.title));
             }
         } else {
             self.add_subscription(ch);
@@ -737,9 +743,9 @@ impl SpARKApp {
         }
         let font_size = if big { 15.5 } else { 14.0 };
         let hint = if big {
-            "Kanal adı, @handle ya da YouTube bağlantısı…"
+            i18n::tr("Kanal adı, @handle ya da YouTube bağlantısı…")
         } else {
-            "Başka bir kanal ara…"
+            i18n::tr("Başka bir kanal ara…")
         };
         let edit = TextEdit::singleline(&mut self.input)
             .id(id)
@@ -765,7 +771,7 @@ impl SpARKApp {
         let clicked = primary_button_loading(
             ui,
             btn_rect,
-            "Ara",
+            i18n::tr("Ara"),
             "spark-search-btn",
             is_loading,
             true,
@@ -802,13 +808,23 @@ impl SpARKApp {
         }
         // Alternatiften alternatife geçildiyse: önceki kanalın sonuçlarına dön
         if !self.history.is_empty() && !matches!(self.phase, Phase::Idle) {
-            let label = "← Geri";
+            let label = i18n::tr("Geri");
             let lf = font_semi(12.0);
             let lw = measure_text(&painter, label, lf.clone()).x;
-            let w = lw + 30.0;
+            // simge (15) + ara boşluk (7) + yatay dolgu (2×12)
+            let w = lw + 46.0;
             let r = Rect::from_min_size(pos2(edge - w, cy - 15.0), vec2(w, 30.0));
             if r.left() > bar_rect.right() + 12.0
-                && subtle_button(ui, r, label, "spark-alt-back", true, true, 12.0)
+                && icon_text_button(
+                    ui,
+                    r,
+                    label,
+                    "spark-alt-back",
+                    ButtonIcon::ArrowLeft,
+                    true,
+                    true,
+                    12.0,
+                )
             {
                 self.go_back(&ctx);
             }
@@ -847,9 +863,9 @@ impl SpARKApp {
             color,
             ..Default::default()
         };
-        job.append("Kanala ", 0.0, tf(&hfont, pal().text_primary));
-        job.append("alternatif", 0.0, tf(&hfont, pal().accent_hi));
-        job.append(" keşfet", 0.0, tf(&hfont, pal().text_primary));
+        job.append(i18n::tr("Kanala "), 0.0, tf(&hfont, pal().text_primary));
+        job.append(i18n::tr("alternatif"), 0.0, tf(&hfont, pal().accent_hi));
+        job.append(i18n::tr(" keşfet"), 0.0, tf(&hfont, pal().text_primary));
         job.wrap.max_width = f32::INFINITY;
         let hg = painter.layout_job(job);
         let hw = hg.size().x;
@@ -866,7 +882,9 @@ impl SpARKApp {
         y += 4.0 + 20.0;
 
         // 3) Alt başlık
-        let sub = "Bir YouTube kanalı adı, @handle ya da bağlantı ver; o kanalın içeriğine en yakın alternatif kanalları puanlayıp sıralayalım.";
+        let sub = i18n::tr(
+            "Bir YouTube kanalı adı, @handle ya da bağlantı ver; o kanalın içeriğine en yakın alternatif kanalları puanlayıp sıralayalım.",
+        );
         let sg = g_wrap_centered(
             &painter,
             sub,
@@ -901,7 +919,7 @@ impl SpARKApp {
             .collect();
         if !examples.is_empty() {
             let ex_font = font_semi(12.0);
-            let label = "Dene:";
+            let label = i18n::tr("Dene:");
             let label_w = measure_text(&painter, label, ex_font.clone()).x;
             let chip_h = 30.0;
             let pad_x = 14.0;
@@ -939,20 +957,24 @@ impl SpARKApp {
         let steps: [(&str, &str, &str, Color32); 3] = [
             (
                 "01",
-                "Kanalı tanı",
-                "Son videolar, anahtar kelimeler ve açıklamadan içerik konuları çıkarılır.",
+                i18n::tr("Kanalı tanı"),
+                i18n::tr(
+                    "Son videolar, anahtar kelimeler ve açıklamadan içerik konuları çıkarılır.",
+                ),
                 pal().accent,
             ),
             (
                 "02",
-                "İlgili videoları tara",
-                "Popüler videoların öneri listelerinde görünen benzer kanallar toplanır.",
+                i18n::tr("İlgili videoları tara"),
+                i18n::tr("Popüler videoların öneri listelerinde görünen benzer kanallar toplanır."),
                 pal().accent_2,
             ),
             (
                 "03",
-                "Alternatifleri puanla",
-                "Konu uyumu ve ilgili videolardaki sıklığa göre en yakın kanallar sıralanır.",
+                i18n::tr("Alternatifleri puanla"),
+                i18n::tr(
+                    "Konu uyumu ve ilgili videolardaki sıklığa göre en yakın kanallar sıralanır.",
+                ),
                 pal().accent_purple,
             ),
         ];
@@ -1018,7 +1040,9 @@ impl SpARKApp {
         painter.text(
             pos2(cx, area.bottom() - 4.0),
             Align2::CENTER_BOTTOM,
-            "Enter ile ara  ·  Ctrl+L aramaya odaklan  ·  veriler YouTube'dan canlı alınır",
+            i18n::tr(
+                "Enter ile ara  ·  Ctrl+L aramaya odaklan  ·  veriler YouTube'dan canlı alınır",
+            ),
             font_regular(11.0),
             pal().text_faint,
         );
@@ -1046,9 +1070,9 @@ impl SpARKApp {
             pal().text_primary,
         );
         let elapsed = started.elapsed().as_secs_f32();
-        let sub = format!(
-            "Kanal sayfaları ve ilgili videolar taranıyor · {:.1} sn",
-            elapsed
+        let sub = tf!(
+            "Kanal sayfaları ve ilgili videolar taranıyor · {} sn",
+            format!("{:.1}", elapsed)
         );
         painter.text(
             pos2(cx, top + 70.0),
@@ -1297,7 +1321,7 @@ impl SpARKApp {
         painter.text(
             pos2(cx, card.top() + 112.0),
             Align2::CENTER_CENTER,
-            "Bir şeyler ters gitti",
+            i18n::tr("Bir şeyler ters gitti"),
             font_xbold(21.0),
             pal().text_primary,
         );
@@ -1307,7 +1331,7 @@ impl SpARKApp {
         painter.text(
             pos2(cx, card.top() + 136.0 + mh + 14.0),
             Align2::CENTER_CENTER,
-            "Kanal adını veya tam kanal bağlantısını kontrol edip yeniden deneyin.",
+            i18n::tr("Kanal adını veya tam kanal bağlantısını kontrol edip yeniden deneyin."),
             font_regular(11.5),
             pal().text_muted,
         );
@@ -1319,7 +1343,7 @@ impl SpARKApp {
             pos2(cx - bw * 0.5, card.top() + 136.0 + mh + 30.0),
             vec2(bw, bh),
         );
-        if primary_button(ui, btn, "Tekrar dene", "spark-retry", true, 13.5)
+        if primary_button(ui, btn, i18n::tr("Tekrar dene"), "spark-retry", true, 13.5)
             && let Some(q) = self.last_query.clone()
         {
             self.input = q;
@@ -1381,10 +1405,10 @@ impl SpARKApp {
 
         let mut stat_chips: Vec<String> = Vec::new();
         if !src.subs_text.is_empty() {
-            stat_chips.push(src.subs_text.clone());
+            stat_chips.push(i18n::localize_stat(&src.subs_text));
         }
         if !src.videos_text.is_empty() {
-            stat_chips.push(src.videos_text.clone());
+            stat_chips.push(i18n::localize_stat(&src.videos_text));
         }
         let stat_font = font_semi(11.5);
         let stat_widths: Vec<f32> = stat_chips
@@ -1513,7 +1537,7 @@ impl SpARKApp {
             painter.text(
                 pos2(x0, y + 5.0),
                 Align2::LEFT_CENTER,
-                "İÇERİK KONULARI",
+                i18n::tr("İÇERİK KONULARI"),
                 font_semi(10.0),
                 pal().text_muted,
             );
@@ -1538,7 +1562,7 @@ impl SpARKApp {
             painter.text(
                 pos2(x0, y + 5.0),
                 Align2::LEFT_CENTER,
-                "ARAMA SORGULARI",
+                i18n::tr("ARAMA SORGULARI"),
                 font_semi(10.0),
                 pal().text_muted,
             );
@@ -1560,7 +1584,7 @@ impl SpARKApp {
 
         // Taranan video
         if let Some(v) = &out.scanned_video {
-            let label = "Taranan video";
+            let label = i18n::tr("Taranan video");
             let lf = font_semi(10.0);
             painter.text(
                 pos2(x0, y + 10.0),
@@ -1589,12 +1613,12 @@ impl SpARKApp {
         if link_button(
             ui,
             open_btn,
-            "Kanalı YouTube'da aç",
+            i18n::tr("Kanalı YouTube'da aç"),
             "spark-open-source",
             true,
             13.0,
         ) {
-            let toast = format!("{} · YouTube'da açılıyor", src.title);
+            let toast = tf!("{} · YouTube'da açılıyor", src.title);
             self.open_url(&src.url, &toast);
         }
         let sub_rect = Rect::from_min_size(pos2(x0, y + btn_h + btn_gap), vec2(inner_w, btn_h));
@@ -1666,7 +1690,7 @@ impl SpARKApp {
         // --- Başlık satırı --------------------------------------------------
         let header_h = 38.0;
         let title_g = painter.layout_no_wrap(
-            "Alternatif Kanallar".to_string(),
+            i18n::tr("Alternatif Kanallar").to_string(),
             font_bold(18.5),
             pal().text_primary,
         );
@@ -1678,7 +1702,7 @@ impl SpARKApp {
             pal().text_primary,
         );
 
-        let count_text = format!("{} kanal", list.len());
+        let count_text = i18n::count(list.len(), "kanal", "channel", "channels");
         let cf = font_semi(11.5);
         let cw = measure_text(&painter, &count_text, cf.clone()).x + 20.0;
         let chip_r = Rect::from_min_size(
@@ -1714,7 +1738,7 @@ impl SpARKApp {
         if let Some(i) = segmented(
             ui,
             seg,
-            &["Benzerlik", "Abone"],
+            &[i18n::tr("Benzerlik"), i18n::tr("Abone")],
             selected_idx,
             "spark-sort",
             12.5,
@@ -1753,7 +1777,7 @@ impl SpARKApp {
         painter.text(
             pos2(area.right(), foot_y),
             Align2::RIGHT_BOTTOM,
-            "Bir karta tıklayın: o kanalın alternatifleri aranır · veriler YouTube'dan canlı alınır",
+            i18n::tr("Bir karta tıklayın: o kanalın alternatifleri aranır · veriler YouTube'dan canlı alınır"),
             font_regular(10.5),
             pal().text_faint,
         );
@@ -1767,13 +1791,15 @@ impl SpARKApp {
         if list.is_empty() {
             let (title, hint) = if filter_folded.is_empty() {
                 (
-                    "Bu kanala yakın bir alternatif bulunamadı",
-                    "Farklı bir kanal adı deneyin ya da kanalın tam bağlantısını yapıştırın.",
+                    i18n::tr("Bu kanala yakın bir alternatif bulunamadı"),
+                    i18n::tr(
+                        "Farklı bir kanal adı deneyin ya da kanalın tam bağlantısını yapıştırın.",
+                    ),
                 )
             } else {
                 (
-                    "Filtreyle eşleşen kanal yok",
-                    "Filtreyi temizleyip tüm alternatiflere göz atabilirsiniz.",
+                    i18n::tr("Filtreyle eşleşen kanal yok"),
+                    i18n::tr("Filtreyi temizleyip tüm alternatiflere göz atabilirsiniz."),
                 )
             };
             let cw2 = grid_area.width().min(540.0);
@@ -1905,7 +1931,7 @@ impl SpARKApp {
             .font(font_regular(12.5))
             .text_color(pal().text_primary)
             .hint_text(
-                RichText::new("Listede filtrele…")
+                RichText::new(i18n::tr("Listede filtrele…"))
                     .color(pal().text_muted)
                     .font(font_regular(12.0)),
             )
@@ -1983,7 +2009,7 @@ impl SpARKApp {
         );
 
         // Eşleşme kapsülü
-        let mtext = format!("%{} eşleşme", alt.match_pct);
+        let mtext = tf!("%{} eşleşme", alt.match_pct);
         let mf = font_semi(11.0);
         let mw = measure_text(&painter, &mtext, mf.clone()).x + 20.0;
         let mrect = Rect::from_min_size(
@@ -2041,13 +2067,13 @@ impl SpARKApp {
         }
         let mut stat = String::new();
         if !alt.channel.subs_text.is_empty() {
-            stat.push_str(&alt.channel.subs_text);
+            stat.push_str(&i18n::localize_stat(&alt.channel.subs_text));
         }
         if !alt.channel.videos_text.is_empty() {
             if !stat.is_empty() {
                 stat.push_str(" · ");
             }
-            stat.push_str(&alt.channel.videos_text);
+            stat.push_str(&i18n::localize_stat(&alt.channel.videos_text));
         }
         if !stat.is_empty() && avail_end - sx > 24.0 {
             let sg = g_elide(
@@ -2095,7 +2121,7 @@ impl SpARKApp {
         let mut bx = rect.left() + 16.0;
         let bf = font_semi(10.5);
         if alt.related_count > 0 {
-            let label = format!("İlgili videolarda ×{}", alt.related_count);
+            let label = tf!("İlgili videolarda ×{}", alt.related_count);
             let lw = measure_text(&painter, &label, bf.clone()).x;
             let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 28.0, 22.0));
             pill(
@@ -2120,9 +2146,9 @@ impl SpARKApp {
         }
         if alt.from_topic {
             let label = if alt.related_count > 0 {
-                "Konu"
+                i18n::tr("Konu")
             } else {
-                "Konu eşleşmesi"
+                i18n::tr("Konu eşleşmesi")
             };
             let lw = measure_text(&painter, label, bf.clone()).x;
             let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 20.0, 22.0));
@@ -2148,13 +2174,18 @@ impl SpARKApp {
 
         // Hover'da üyelik düğmesinin solunda ipucu: tıklayınca ne olacağı
         if hint_t > 0.03 {
+            // Ok glifi yerine çizilen ok simgesi (font glifine bağlı kalmadan)
+            let label = i18n::tr("Alternatiflerini bul");
+            let col = with_alpha(pal().accent_text, hint_t);
+            let arrow_x = sub_rect.left() - 10.0 - 5.0;
             painter.text(
-                pos2(sub_rect.left() - 10.0, by + 11.0),
+                pos2(arrow_x - 10.0, by + 11.0),
                 Align2::RIGHT_CENTER,
-                "Alternatiflerini bul →",
+                label,
                 font_semi(10.5),
-                with_alpha(pal().accent_text, hint_t),
+                col,
             );
+            paint_arrow_right(&painter, pos2(arrow_x, by + 11.0), 4.2, col);
         }
         if sub_clicked {
             let ch = alt.channel.clone();
@@ -2282,7 +2313,7 @@ impl eframe::App for SpARKApp {
                 match view {
                     View::Idle => self.ui_idle(ui, inner),
                     View::Loading { stage, started } => {
-                        let right = format!("{:.1} sn", started.elapsed().as_secs_f32());
+                        let right = tf!("{} sn", format!("{:.1}", started.elapsed().as_secs_f32()));
                         let content = self.compact_header(ui, inner, Some(&right));
                         if matches!(self.phase, Phase::Loading { .. }) {
                             self.ui_loading(ui, content, &stage, started);
@@ -2298,9 +2329,14 @@ impl eframe::App for SpARKApp {
                     View::Ready => {
                         let right = self.outcome.as_ref().map(|o| {
                             format!(
-                                "{} alternatif · {:.1} sn",
-                                o.alternatives.len(),
-                                o.elapsed_ms as f32 / 1000.0
+                                "{} · {}",
+                                i18n::count(
+                                    o.alternatives.len(),
+                                    "alternatif",
+                                    "alternative",
+                                    "alternatives"
+                                ),
+                                tf!("{} sn", format!("{:.1}", o.elapsed_ms as f32 / 1000.0))
                             )
                         });
                         let content = self.compact_header(ui, inner, right.as_deref());
@@ -2365,6 +2401,7 @@ impl eframe::App for SpARKApp {
             }
         }
         if apply_theme {
+            crate::i18n::set_lang(self.settings.lang);
             set_theme(
                 &ctx,
                 self.settings.theme == ThemeMode::Light,

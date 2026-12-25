@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 
 use crate::date;
 use crate::settings;
+use crate::tf;
 use crate::youtube::ChannelInfo;
 
 /// Üye olunan tek bir kanal.
@@ -170,7 +171,7 @@ pub fn load() -> Vec<Subscription> {
 pub fn save(subs: &[Subscription]) -> Result<(), String> {
     let path = config_path();
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir).map_err(|e| format!("Üyelik dizini oluşturulamadı: {e}"))?;
+        std::fs::create_dir_all(dir).map_err(|e| tf!("Üyelik dizini oluşturulamadı: {}", e))?;
     }
     let channels: Vec<Value> = subs
         .iter()
@@ -184,7 +185,7 @@ pub fn save(subs: &[Subscription]) -> Result<(), String> {
         .collect();
     let body = json!({ "version": 1, "channels": channels });
     let text = serde_json::to_string_pretty(&body).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("Üyelikler kaydedilemedi: {e}"))
+    std::fs::write(&path, text).map_err(|e| tf!("Üyelikler kaydedilemedi: {}", e))
 }
 
 #[cfg(test)]

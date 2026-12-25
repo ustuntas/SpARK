@@ -7,7 +7,10 @@ ve yeni özellik önerileri dahil her türlü katkı değerlidir. Katkı verirke
 ## Dil
 
 Sorun (issue), tartışma ve pull request kayıtlarında **Türkçe veya İngilizce**
-kullanabilirsiniz; ikisi de kabul edilir. Arayüz metinleri Türkçedir.
+kullanabilirsiniz; ikisi de kabul edilir. Arayüz iki dillidir (**Türkçe /
+İngilizce**); kaynak metinler Türkçe yazılır ve `i18n::tr("…")` / `tf!` /
+`i18n::count()` ile çevrilir. Yeni bir arayüz metni eklerken İngilizce
+karşılığını `src/i18n.rs` tablosuna ekleyin.
 
 ## Başlamadan önce
 
@@ -47,7 +50,7 @@ cd SpARK
 
 cargo build                  # hata ayıklama derlemesi (~1–5 sn artımlı)
 cargo run                    # uygulamayı başlat
-cargo test                   # birim testleri (19 test)
+cargo test                   # birim testleri (21 test)
 cargo fmt --check            # biçim denetimi
 cargo clippy --all-targets   # ipuçları
 cargo build --release        # dağıtım derlemesi (LTO, strip)

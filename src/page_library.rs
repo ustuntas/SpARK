@@ -11,10 +11,12 @@ use eframe::egui::{
 };
 
 use crate::date;
+use crate::i18n;
 use crate::images::ImageLoader;
 use crate::library::{self, LibraryEntry};
 use crate::settings::Settings;
 use crate::text;
+use crate::tf;
 use crate::theme::*;
 use crate::widgets::{self, AppMsg, PillIcon, PillOpts};
 
@@ -169,7 +171,9 @@ impl LibraryPage {
                     if !e.channel_title.is_empty() {
                         meta.push(e.channel_title.clone());
                     }
-                    let pl = md_meta(&md, "Yayın").unwrap_or_else(|| e.published_label.clone());
+                    let pl = md_meta(&md, "Yayın")
+                        .map(|p| i18n::localize_meta(&p))
+                        .unwrap_or_else(|| e.published_label.clone());
                     if !pl.is_empty() {
                         meta.push(pl);
                     }
@@ -177,7 +181,7 @@ impl LibraryPage {
                         meta.push(e.duration.clone());
                     }
                     if !e.views_text.is_empty() {
-                        meta.push(e.views_text.clone());
+                        meta.push(i18n::localize_stat(&e.views_text));
                     }
                     self.modal_guard = true;
                     self.modal = Some(LibModal::Transcript {
@@ -190,7 +194,7 @@ impl LibraryPage {
                 Err(err) => {
                     self.modal_guard = true;
                     self.modal = Some(LibModal::Message {
-                        title: "Transkript açılamadı".to_string(),
+                        title: i18n::tr("Transkript açılamadı").to_string(),
                         message: err,
                     });
                 }
@@ -227,7 +231,7 @@ impl LibraryPage {
             &mut self.search,
             PillOpts {
                 id: "lib-search",
-                hint: "Başlık, konu, kanal ya da tarih ara…",
+                hint: i18n::tr("Başlık, konu, kanal ya da tarih ara…"),
                 button: None,
                 icon: PillIcon::Search,
                 loading: false,
@@ -242,14 +246,21 @@ impl LibraryPage {
             pos2(area.right() - 96.0, area.top() + 4.0),
             vec2(96.0, 38.0),
         );
-        let refresh_clicked =
-            widgets::subtle_button(ui, refresh_btn, "Yenile", "lib-refresh", false, true, 12.0);
+        let refresh_clicked = widgets::subtle_button(
+            ui,
+            refresh_btn,
+            i18n::tr("Yenile"),
+            "lib-refresh",
+            false,
+            true,
+            12.0,
+        );
         let stats = library::library_stats(&settings.root_path());
         let stats_txt = format!(
-            "{} kanal · {} transkript · {} video · {}",
-            stats.channels,
-            stats.transcripts,
-            stats.videos,
+            "{} · {} · {} · {}",
+            i18n::count(stats.channels, "kanal", "channel", "channels"),
+            i18n::count(stats.transcripts, "transkript", "transcript", "transcripts"),
+            i18n::count(stats.videos, "video", "video", "videos"),
             library::human_bytes(stats.bytes)
         );
         let sg = widgets::g_elide(
@@ -274,7 +285,7 @@ impl LibraryPage {
         if refresh_clicked {
             self.dirty = true;
             self.poll(settings);
-            outbox.push(AppMsg::Toast(format!(
+            outbox.push(AppMsg::Toast(tf!(
                 "Kütüphane tarandı: {} kayıt",
                 self.entries.len()
             )));
@@ -313,13 +324,15 @@ impl LibraryPage {
         painter.text(
             pos2(cx, card.top() + 106.0),
             Align2::CENTER_CENTER,
-            "Kütüphaneniz henüz boş",
+            i18n::tr("Kütüphaneniz henüz boş"),
             font_semi(16.5),
             p.text_primary,
         );
         let g = widgets::g_wrap_centered(
             &painter,
-            "Videolar sekmesinde bir kanal açın, bir videonun transkriptini çıkarın; kayıtlar burada listelensin.",
+            i18n::tr(
+                "Videolar sekmesinde bir kanal açın, bir videonun transkriptini çıkarın; kayıtlar burada listelensin.",
+            ),
             font_regular(12.5),
             p.text_muted,
             cw - 64.0,
@@ -328,7 +341,7 @@ impl LibraryPage {
         painter.galley(pos2(cx, card.top() + 128.0), g, p.text_muted);
 
         // Kök dizin bilgisi
-        let root_txt = format!("Kütüphane dizini: {}", settings.root_path().display());
+        let root_txt = tf!("Kütüphane dizini: {}", settings.root_path().display());
         let rg = widgets::g_elide(
             &painter,
             &root_txt,
@@ -360,7 +373,7 @@ impl LibraryPage {
 
         // --- Filtre satırı ---------------------------------------------------
         let row_h = 40.0;
-        let day_labels: Vec<&str> = DAYS.iter().map(|d| d.0).collect();
+        let day_labels: Vec<&str> = DAYS.iter().map(|d| i18n::tr(d.0)).collect();
         let day_rect = Rect::from_min_size(pos2(area.left(), y), vec2(388.0, row_h));
         if let Some(i) = widgets::segmented(ui, day_rect, &day_labels, self.day, "lib-day", 12.5)
             && i != self.day
@@ -369,7 +382,9 @@ impl LibraryPage {
             self.scroll_top = true;
         }
         let sort_rect = Rect::from_min_size(pos2(day_rect.right() + 10.0, y), vec2(168.0, row_h));
-        if let Some(i) = widgets::segmented(ui, sort_rect, &SORTS, self.sort, "lib-sort", 12.5)
+        let sort_labels: Vec<&str> = SORTS.iter().map(|s| i18n::tr(s)).collect();
+        if let Some(i) =
+            widgets::segmented(ui, sort_rect, &sort_labels, self.sort, "lib-sort", 12.5)
             && i != self.sort
         {
             self.sort = i;
@@ -387,13 +402,13 @@ impl LibraryPage {
             widgets::card(&painter, card, 18, p.surface, p.stroke_soft);
             let (title, hint) = if !self.search.trim().is_empty() {
                 (
-                    "Aramayla eşleşen kayıt yok",
-                    "Farklı bir başlık, konu ya da tarih deneyin.",
+                    i18n::tr("Aramayla eşleşen kayıt yok"),
+                    i18n::tr("Farklı bir başlık, konu ya da tarih deneyin."),
                 )
             } else {
                 (
-                    "Bu aralıkta kayıt yok",
-                    "Daha geniş bir gün aralığı seçin ya da \"Tümü\"ne bakın.",
+                    i18n::tr("Bu aralıkta kayıt yok"),
+                    i18n::tr("Daha geniş bir gün aralığı seçin ya da \"Tümü\"ne bakın."),
                 )
             };
             painter.text(
@@ -415,7 +430,7 @@ impl LibraryPage {
             painter.text(
                 pos2(area.left() + 2.0, area.bottom() - 2.0),
                 Align2::LEFT_BOTTOM,
-                format!("0 / {total} kayıt"),
+                format!("0 / {}", i18n::count(total, "kayıt", "record", "records")),
                 font_regular(10.5),
                 p.text_faint,
             );
@@ -491,10 +506,11 @@ impl LibraryPage {
         }
 
         // Alt bilgi
+        let total_label = i18n::count(total, "kayıt", "record", "records");
         let info = if filtered.len() == total {
-            format!("{total} kayıt")
+            total_label
         } else {
-            format!("{} / {total} kayıt", filtered.len())
+            format!("{} / {total_label}", filtered.len())
         };
         painter.text(
             pos2(area.left() + 2.0, area.bottom() - 2.0),
@@ -623,7 +639,7 @@ impl LibraryPage {
                     if widgets::subtle_button(
                         ui,
                         b1,
-                        "Dosyayı aç",
+                        i18n::tr("Dosyayı aç"),
                         "lib-modal-open",
                         true,
                         true,
@@ -635,7 +651,7 @@ impl LibraryPage {
                     if widgets::subtle_button(
                         ui,
                         b2,
-                        "Klasörde göster",
+                        i18n::tr("Klasörde göster"),
                         "lib-modal-reveal",
                         false,
                         true,
@@ -643,7 +659,7 @@ impl LibraryPage {
                     ) {
                         library::reveal_in_file_manager(&path);
                     }
-                    let wc = format!("{} kelime", md.split_whitespace().count());
+                    let wc = i18n::count(md.split_whitespace().count(), "kelime", "word", "words");
                     pr.text(
                         pos2(cw - 28.0, div_y + 29.0),
                         Align2::RIGHT_CENTER,
@@ -731,7 +747,14 @@ impl LibraryPage {
                     pr.galley(pos2(cx, 136.0), mg.clone(), p.text_secondary);
                     let btn =
                         Rect::from_min_size(pos2(cx - 70.0, 136.0 + mh + 30.0), vec2(140.0, 40.0));
-                    if widgets::primary_button(ui, btn, "Kapat", "lib-msg-close", true, 13.0) {
+                    if widgets::primary_button(
+                        ui,
+                        btn,
+                        i18n::tr("Kapat"),
+                        "lib-msg-close",
+                        true,
+                        13.0,
+                    ) {
                         close_clicked = true;
                     }
                 });
@@ -800,7 +823,7 @@ fn paint_lib_card(
         parts.push(e.duration.clone());
     }
     if !e.views_text.is_empty() {
-        parts.push(e.views_text.clone());
+        parts.push(i18n::localize_stat(&e.views_text));
     }
     let meta = parts.join("  ·  ");
     let mg = widgets::g_elide(
@@ -818,7 +841,7 @@ fn paint_lib_card(
     let bf = font_semi(10.5);
     let mut bx = tx;
     if e.transcript.is_some() {
-        let label = "Transkript";
+        let label = i18n::tr("Transkript");
         let lw = measure_text(&painter, label, bf.clone()).x;
         let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 26.0, bh));
         pill(
@@ -838,7 +861,7 @@ fn paint_lib_card(
         bx = r.right() + 6.0;
     }
     if e.video.is_some() {
-        let label = "Video";
+        let label = i18n::tr("Video");
         let lw = measure_text(&painter, label, bf.clone()).x;
         let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 22.0, bh));
         pill(
@@ -893,9 +916,9 @@ fn paint_lib_card(
         vec2(104.0, 34.0),
     );
     let (label, is_primary) = if e.transcript.is_some() {
-        ("Aç", false)
+        (i18n::tr("Aç"), false)
     } else {
-        ("Videoyu aç", true)
+        (i18n::tr("Videoyu aç"), true)
     };
     let clicked = if is_primary {
         widgets::primary_button(
