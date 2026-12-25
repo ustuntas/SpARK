@@ -681,16 +681,13 @@ impl SpARKApp {
 
         let left_rect = Rect::from_min_max(rect.min, pos2(btn_rect.left() - 2.0, rect.bottom()));
         let left_resp = ui.interact(left_rect, Id::unique("spark-search-pill"), Sense::click());
-        let btn_resp = ui.interact(btn_rect, Id::unique("spark-search-btn"), Sense::click());
-        let hover_btn = btn_resp.hovered() && !is_loading;
+        let hover_btn = ui.rect_contains_pointer(btn_rect) && !is_loading;
 
         let t_focus = ctx.animate_bool_with_time(
             Id::unique("spark-search-focus-anim"),
             focused || hovered_pill,
             0.16,
         );
-        let t_btn =
-            ctx.animate_bool_with_time(Id::unique("spark-search-btn-anim"), hover_btn, 0.12);
 
         // Dış ışıma + kapsül zemini
         if t_focus > 0.01 {
@@ -764,65 +761,24 @@ impl SpARKApp {
             ctx.request_repaint();
         }
 
-        // "Ara" düğmesi (veya yükleme göstergesi)
-        if is_loading {
-            gradient_pill(
-                &painter,
-                btn_rect,
-                btn_h * 0.5,
-                with_alpha(pal().accent, 0.40),
-                with_alpha(pal().accent_2, 0.40),
-            );
-            paint_spinner(
-                &painter,
-                btn_rect.center(),
-                btn_h * 0.28,
-                ctx.input(|i| i.time) as f32,
-                WHITE,
-            );
-        } else {
-            if t_btn > 0.01 {
-                paint_glow(
-                    &painter,
-                    btn_rect.center(),
-                    btn_w,
-                    pal().accent,
-                    0.20 * t_btn,
-                );
-            }
-            let press = if btn_resp.is_pointer_button_down_on() {
-                0.07
-            } else {
-                0.0
-            };
-            let c0 = lerp_color(
-                lerp_color(pal().accent, WHITE, 0.14 * t_btn),
-                lerp_color(pal().accent, Color32::BLACK, 0.22),
-                press,
-            );
-            let c1 = lerp_color(
-                lerp_color(pal().accent_2, WHITE, 0.14 * t_btn),
-                lerp_color(pal().accent_2, Color32::BLACK, 0.22),
-                press,
-            );
-            gradient_pill(&painter, btn_rect, btn_h * 0.5, c0, c1);
-            painter.text(
-                btn_rect.center(),
-                Align2::CENTER_CENTER,
-                "Ara",
-                font_xbold(if big { 14.5 } else { 13.0 }),
-                WHITE,
-            );
-        }
+        // "Ara" düğmesi (veya yükleme göstergesi) — ortak birincil düğme stili
+        let clicked = primary_button_loading(
+            ui,
+            btn_rect,
+            "Ara",
+            "spark-search-btn",
+            is_loading,
+            true,
+            if big { 14.0 } else { 13.0 },
+        );
 
-        if btn_resp.hovered() && !is_loading {
+        if hover_btn {
             ctx.set_cursor_icon(CursorIcon::PointingHand);
         } else if hovered_pill {
             ctx.set_cursor_icon(CursorIcon::Text);
         }
 
         let submitted = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-        let clicked = btn_resp.clicked() && !is_loading;
         if submitted || clicked {
             self.start_search(&ctx);
             self.focus_search = true;
@@ -851,26 +807,10 @@ impl SpARKApp {
             let lw = measure_text(&painter, label, lf.clone()).x;
             let w = lw + 30.0;
             let r = Rect::from_min_size(pos2(edge - w, cy - 15.0), vec2(w, 30.0));
-            if r.left() > bar_rect.right() + 12.0 {
-                let resp = ui.interact(r, Id::unique("spark-alt-back"), Sense::click());
-                let t = ctx.animate_bool_with_time(
-                    Id::unique("spark-alt-back-anim"),
-                    resp.hovered(),
-                    0.12,
-                );
-                let fill = lerp_color(pal().surface_inset, with_alpha(pal().accent, 0.16), t);
-                let border = lerp_color(pal().stroke_soft, with_alpha(pal().accent, 0.60), t);
-                pill(&painter, r, fill, Some(border));
-                painter.text(
-                    r.center(),
-                    Align2::CENTER_CENTER,
-                    label,
-                    lf,
-                    lerp_color(pal().text_secondary, pal().accent_text, t),
-                );
-                if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
-                    self.go_back(&ctx);
-                }
+            if r.left() > bar_rect.right() + 12.0
+                && subtle_button(ui, r, label, "spark-alt-back", true, true, 12.0)
+            {
+                self.go_back(&ctx);
             }
         }
         Rect::from_min_max(
@@ -983,26 +923,8 @@ impl SpARKApp {
             ex += label_w + 10.0;
             for (i, e) in examples.iter().enumerate() {
                 let r = Rect::from_min_size(pos2(ex, y), vec2(widths[i], chip_h));
-                let resp = ui.interact(r, Id::unique(("spark-example", i)), Sense::click());
-                let t = ctx.animate_bool_with_time(
-                    Id::unique(("spark-example-anim", i)),
-                    resp.hovered(),
-                    0.12,
-                );
-                pill(
-                    &painter,
-                    r,
-                    lerp_color(pal().chip_hover, pal().surface_hover, t),
-                    Some(lerp_color(pal().stroke_soft, pal().stroke_mid, t)),
-                );
-                painter.text(
-                    r.center(),
-                    Align2::CENTER_CENTER,
-                    e.as_str(),
-                    ex_font.clone(),
-                    lerp_color(pal().text_secondary, pal().text_primary, t),
-                );
-                if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                let cid = format!("spark-example-{i}");
+                if chip_button(ui, r, e.as_str(), &cid, 12.0) {
                     self.input = e.clone();
                     self.start_search(&ctx);
                 }
@@ -1390,33 +1312,14 @@ impl SpARKApp {
             pal().text_muted,
         );
 
-        // "Tekrar dene" düğmesi
+        // "Tekrar dene" düğmesi — ortak birincil düğme stili
         let bw = 172.0;
         let bh = 42.0;
         let btn = Rect::from_min_size(
             pos2(cx - bw * 0.5, card.top() + 136.0 + mh + 30.0),
             vec2(bw, bh),
         );
-        let resp = ui.interact(btn, Id::unique("spark-retry"), Sense::click());
-        let t = ctx.animate_bool_with_time(Id::unique("spark-retry-anim"), resp.hovered(), 0.12);
-        if t > 0.01 {
-            paint_glow(&painter, btn.center(), bw * 0.9, pal().accent, 0.20 * t);
-        }
-        gradient_pill(
-            &painter,
-            btn,
-            bh * 0.5,
-            lerp_color(pal().accent, WHITE, 0.14 * t),
-            lerp_color(pal().accent_2, WHITE, 0.14 * t),
-        );
-        painter.text(
-            btn.center(),
-            Align2::CENTER_CENTER,
-            "Tekrar dene",
-            font_xbold(13.5),
-            WHITE,
-        );
-        if resp.on_hover_cursor(CursorIcon::PointingHand).clicked()
+        if primary_button(ui, btn, "Tekrar dene", "spark-retry", true, 13.5)
             && let Some(q) = self.last_query.clone()
         {
             self.input = q;
@@ -1447,7 +1350,6 @@ impl SpARKApp {
     }
 
     fn ui_source_panel(&mut self, ui: &mut Ui, rect: Rect, out: &SearchOutcome) {
-        let ctx = ui.ctx().clone();
         let painter = ui.painter().clone();
         let src = &out.source;
         let pad = 22.0;
@@ -1545,7 +1447,8 @@ impl SpARKApp {
         if out.scanned_video.is_some() {
             total += 20.0 + 14.0;
         }
-        total += 42.0 + pad;
+        // İki tam genişlik düğme (dikey) + aralarındaki boşluk
+        total += 42.0 + 8.0 + 42.0 + pad;
 
         // --- Panel zemini ---------------------------------------------------
         let panel = Rect::from_min_size(rect.min, vec2(w, total));
@@ -1678,73 +1581,25 @@ impl SpARKApp {
             y += 20.0 + 14.0;
         }
 
-        // "Kanalı YouTube'da aç" + "Üye ol" düğmeleri
-        let sub_w = 104.0;
-        let sub_gap = 8.0;
-        let btn_w = (inner_w - sub_w - sub_gap).max(60.0);
-        let btn = Rect::from_min_size(pos2(x0, y), vec2(btn_w, 42.0));
-        let resp = ui.interact(btn, Id::unique("spark-open-source"), Sense::click());
-        let t =
-            ctx.animate_bool_with_time(Id::unique("spark-open-source-anim"), resp.hovered(), 0.14);
-        let fill = lerp_color(
-            with_alpha(pal().accent, 0.14),
-            with_alpha(pal().accent, 0.26),
-            t,
-        );
-        let border = lerp_color(
-            with_alpha(pal().accent, 0.42),
-            with_alpha(pal().accent, 0.78),
-            t,
-        );
-        painter.rect_filled(btn, CornerRadius::same(12), fill);
-        painter.rect_stroke(
-            btn,
-            CornerRadius::same(12),
-            Stroke::new(1.0, border),
-            StrokeKind::Inside,
-        );
-        let label = "Kanalı YouTube'da aç";
-        let lf = font_semi(13.0);
-        let tw = measure_text(&painter, label, lf.clone()).x;
-        let icon_w = 16.0;
-        let sx = btn.center().x - (icon_w + 8.0 + tw) * 0.5;
-        let cy = btn.center().y;
-        let ic = lerp_color(pal().accent_text, WHITE, t);
-        // dışa açılan bağlantı ikonu
-        let box_r = Rect::from_min_size(pos2(sx, cy - 5.0), vec2(9.5, 9.5));
-        painter.rect_stroke(
-            box_r,
-            CornerRadius::same(2),
-            Stroke::new(1.4, ic),
-            StrokeKind::Inside,
-        );
-        painter.line_segment(
-            [pos2(sx + 3.0, cy + 2.0), pos2(sx + 12.0, cy - 7.0)],
-            Stroke::new(1.4, ic),
-        );
-        painter.line_segment(
-            [pos2(sx + 7.0, cy - 7.0), pos2(sx + 12.0, cy - 7.0)],
-            Stroke::new(1.4, ic),
-        );
-        painter.line_segment(
-            [pos2(sx + 12.0, cy - 7.0), pos2(sx + 12.0, cy - 2.0)],
-            Stroke::new(1.4, ic),
-        );
-        painter.text(
-            pos2(sx + icon_w + 8.0, cy),
-            Align2::LEFT_CENTER,
-            label,
-            lf,
-            lerp_color(pal().accent_text, WHITE, t),
-        );
-        let resp = resp.on_hover_cursor(CursorIcon::PointingHand);
-        if resp.clicked() {
+        // "Kanalı YouTube'da aç" + "Üye ol / Üyesin" düğmeleri:
+        // tam genişlikte, aynı yükseklikte ve dikeyde üst üste (etiket taşmaz).
+        let btn_h = 42.0;
+        let btn_gap = 8.0;
+        let open_btn = Rect::from_min_size(pos2(x0, y), vec2(inner_w, btn_h));
+        if link_button(
+            ui,
+            open_btn,
+            "Kanalı YouTube'da aç",
+            "spark-open-source",
+            true,
+            13.0,
+        ) {
             let toast = format!("{} · YouTube'da açılıyor", src.title);
             self.open_url(&src.url, &toast);
         }
-        let sub_rect = Rect::from_min_size(pos2(x0 + btn_w + sub_gap, y), vec2(sub_w, 42.0));
+        let sub_rect = Rect::from_min_size(pos2(x0, y + btn_h + btn_gap), vec2(inner_w, btn_h));
         let subscribed = subscriptions::contains(&self.subs, src);
-        if sub_button(ui, sub_rect, "spark-source-sub", subscribed, 12.5) {
+        if sub_button(ui, sub_rect, "spark-source-sub", subscribed, 13.0) {
             let ch = src.clone();
             self.toggle_subscription(&ch);
         }
@@ -1854,55 +1709,21 @@ impl SpARKApp {
             pos2(area.right() - seg_w, area.top() + (header_h - seg_h) * 0.5),
             vec2(seg_w, seg_h),
         );
-        painter.rect_filled(seg, CornerRadius::same(18), pal().surface_inset);
-        painter.rect_stroke(
+        // Diğer sayfalarla aynı ortak segmentli seçim stili
+        let selected_idx = usize::from(self.sort_mode == SortMode::Subs);
+        if let Some(i) = segmented(
+            ui,
             seg,
-            CornerRadius::same(18),
-            Stroke::new(1.0, pal().stroke_soft),
-            StrokeKind::Inside,
-        );
-        let half = seg_w * 0.5;
-        for (i, (label, mode)) in [
-            ("Benzerlik", SortMode::Similarity),
-            ("Abone", SortMode::Subs),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let r = Rect::from_min_size(
-                pos2(seg.left() + i as f32 * half, seg.top()),
-                vec2(half, seg_h),
-            );
-            let selected = self.sort_mode == mode;
-            let resp = ui.interact(r, Id::unique(("spark-sort", i)), Sense::click());
-            let t = ctx.animate_bool_with_time(
-                Id::unique(("spark-sort-anim", i)),
-                resp.hovered() && !selected,
-                0.12,
-            );
-            if selected {
-                painter.rect_filled(r.shrink(3.0), CornerRadius::same(15), pal().segment_active);
-                painter.rect_stroke(
-                    r.shrink(3.0),
-                    CornerRadius::same(15),
-                    Stroke::new(1.0, pal().stroke_mid),
-                    StrokeKind::Inside,
-                );
-            }
-            let color = if selected {
-                pal().text_primary
+            &["Benzerlik", "Abone"],
+            selected_idx,
+            "spark-sort",
+            12.5,
+        ) {
+            self.sort_mode = if i == 0 {
+                SortMode::Similarity
             } else {
-                lerp_color(pal().text_muted, pal().text_secondary, t)
+                SortMode::Subs
             };
-            let font = if selected {
-                font_semi(12.5)
-            } else {
-                font_regular(12.5)
-            };
-            painter.text(r.center(), Align2::CENTER_CENTER, label, font, color);
-            if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() && !selected {
-                self.sort_mode = mode;
-            }
         }
 
         // Filtre kutusu

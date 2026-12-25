@@ -230,16 +230,10 @@ pub fn pill_input(
     let focused = ctx.memory(|m| m.has_focus(id));
     let left_rect = Rect::from_min_max(rect.min, pos2(right_limit - 2.0, rect.bottom()));
     let left_resp = ui.interact(left_rect, Id::unique((o.id, "pill")), Sense::click());
-    let btn_resp = if o.button.is_some() {
-        Some(ui.interact(btn_rect, Id::unique((o.id, "btn")), Sense::click()))
-    } else {
-        None
-    };
-    let hover_btn = btn_resp.as_ref().map(|r| r.hovered()).unwrap_or(false) && !o.loading;
+    let hover_btn = o.button.is_some() && ui.rect_contains_pointer(btn_rect) && !o.loading;
 
     let t_focus =
         ctx.animate_bool_with_time(Id::unique((o.id, "focus-anim")), focused || hovered, 0.16);
-    let t_btn = ctx.animate_bool_with_time(Id::unique((o.id, "btn-anim")), hover_btn, 0.12);
     let p = pal();
 
     if t_focus > 0.01 {
@@ -326,54 +320,19 @@ pub fn pill_input(
         ctx.request_repaint();
     }
 
+    let mut btn_clicked = false;
     if let Some(label) = o.button {
-        if o.loading {
-            gradient_pill(
-                &painter,
-                btn_rect,
-                btn_h * 0.5,
-                with_alpha(p.accent, 0.40),
-                with_alpha(p.accent_2, 0.40),
-            );
-            paint_spinner(
-                &painter,
-                btn_rect.center(),
-                btn_h * 0.28,
-                ctx.input(|i| i.time) as f32,
-                p.on_accent,
-            );
-        } else {
-            if t_btn > 0.01 {
-                paint_glow(&painter, btn_rect.center(), btn_w, p.accent, 0.20 * t_btn);
-            }
-            let press = if btn_resp
-                .as_ref()
-                .map(|r| r.is_pointer_button_down_on())
-                .unwrap_or(false)
-            {
-                0.07
-            } else {
-                0.0
-            };
-            let c0 = lerp_color(
-                lerp_color(p.accent, Color32::WHITE, 0.14 * t_btn),
-                Color32::from_rgb(0, 0, 0),
-                0.22 * press,
-            );
-            let c1 = lerp_color(
-                lerp_color(p.accent_2, Color32::WHITE, 0.14 * t_btn),
-                Color32::from_rgb(0, 0, 0),
-                0.22 * press,
-            );
-            gradient_pill(&painter, btn_rect, btn_h * 0.5, c0, c1);
-            painter.text(
-                btn_rect.center(),
-                Align2::CENTER_CENTER,
-                label,
-                font_xbold(o.font_size - 0.5),
-                p.on_accent,
-            );
-        }
+        btn_clicked = button_core(
+            ui,
+            btn_rect,
+            label,
+            Id::unique((o.id, "btn")),
+            ButtonKind::Primary,
+            ButtonIcon::None,
+            true,
+            o.font_size - 0.5,
+            o.loading,
+        );
     }
 
     if hover_btn {
@@ -382,8 +341,7 @@ pub fn pill_input(
         ctx.set_cursor_icon(CursorIcon::Text);
     }
 
-    (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
-        || (btn_resp.map(|r| r.clicked()).unwrap_or(false) && !o.loading)
+    (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))) || btn_clicked
 }
 
 // ---------------------------------------------------------------------------
@@ -890,69 +848,234 @@ pub fn paint_collage_icon(painter: &Painter, center: egui::Pos2, size: f32, colo
     }
 }
 
-/// Üyelik düğmesi (kapsül): üye değilse degrade "Üye ol", üyeyse vurgu
-/// çerçeveli "Üyesin" + onay işareti. Tıklanırsa `true`.
-pub fn sub_button(ui: &mut Ui, rect: Rect, id: &str, subscribed: bool, font_size: f32) -> bool {
+// Ortak düğme görsel dili: tüm düğmeler kapsül (pill) biçimini, 1 px iç
+// çerçeveyi, hover'da ışıma + parlaklaşmayı ve basınca hafif karartmayı
+// paylaşır. Türler yalnızca renk/rol bakımından ayrılır; ölçü, tipografi,
+// yuvarlaklık ve etkileşim geri bildirimi ortaktır.
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ButtonKind {
+    /// Birincil eylem: vurgu degradesi, kalın beyaz metin.
+    Primary,
+    /// İkincil eylem: yüzey dolgusu + ince çerçeve.
+    Secondary,
+    /// Vurgulu ikincil eylem: vurgu tonlu degrade dolgu + çerçeve.
+    AccentOutline,
+    /// Üyelik durumu: üyeyken vurgu çerçeveli "Üyesin".
+    Subscribed,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ButtonIcon {
+    None,
+    External,
+    Check,
+}
+
+/// Düğmelerin ortak çizimi. Tıklanma durumunu döndürür.
+fn button_core(
+    ui: &mut Ui,
+    rect: Rect,
+    label: &str,
+    id: Id,
+    kind: ButtonKind,
+    icon: ButtonIcon,
+    enabled: bool,
+    font_size: f32,
+    loading: bool,
+) -> bool {
     let ctx = ui.ctx().clone();
     let painter = ui.painter().clone();
     let p = pal();
-    let resp = ui.interact(rect, Id::unique(id), Sense::click());
-    let t = ctx.animate_bool_with_time(Id::unique((id, "sub-anim")), resp.hovered(), 0.12);
-    let press = if resp.is_pointer_button_down_on() {
-        0.07
+    let resp = ui.interact(rect, id, Sense::click());
+    let interactive = enabled && !loading;
+    let hover = resp.hovered() && interactive;
+    let t = ctx.animate_bool_with_time(Id::unique(("btn-hov", id)), hover, 0.12);
+    let press = if resp.is_pointer_button_down_on() && interactive {
+        0.08
     } else {
         0.0
     };
-    if subscribed {
-        let fill = lerp_color(with_alpha(p.accent, 0.13), with_alpha(p.accent, 0.22), t);
-        let border = lerp_color(with_alpha(p.accent, 0.36), with_alpha(p.accent, 0.72), t);
-        pill(&painter, rect, fill, Some(border));
-        let label = "Üyesin";
-        let f = font_semi(font_size);
-        let tw = measure_text(&painter, label, f.clone()).x;
-        let total = 12.0 + 5.0 + tw;
-        let sx = rect.center().x - total * 0.5;
-        paint_check(&painter, pos2(sx + 5.5, rect.center().y), 8.5, p.accent);
-        painter.text(
-            pos2(sx + 17.0, rect.center().y),
-            Align2::LEFT_CENTER,
-            label,
-            f,
-            p.accent_text,
-        );
-    } else {
-        if t > 0.01 {
-            paint_glow(
-                &painter,
-                rect.center(),
-                rect.width() * 0.85,
-                p.accent,
-                0.18 * t,
-            );
+    let cr = CornerRadius::same((rect.height() * 0.5).round().min(255.0) as u8);
+
+    // Rol başına renk paleti: (sol dolgu, sağ dolgu, çerçeve, metin, ışıma)
+    let (c0, c1, border, label_color, glow) = match kind {
+        ButtonKind::Primary => {
+            if loading {
+                (
+                    with_alpha(p.accent, 0.40),
+                    with_alpha(p.accent_2, 0.40),
+                    with_alpha(WHITE, 0.10),
+                    with_alpha(p.on_accent, 0.55),
+                    0.0,
+                )
+            } else {
+                let (a, b) = if enabled {
+                    (p.accent, p.accent_2)
+                } else {
+                    (with_alpha(p.accent, 0.35), with_alpha(p.accent_2, 0.35))
+                };
+                let light = if enabled { 0.16 * t } else { 0.0 };
+                let c0 = lerp_color(
+                    lerp_color(a, Color32::WHITE, light),
+                    Color32::from_rgb(0, 0, 0),
+                    0.24 * press,
+                );
+                let c1 = lerp_color(
+                    lerp_color(b, Color32::WHITE, light),
+                    Color32::from_rgb(0, 0, 0),
+                    0.24 * press,
+                );
+                (
+                    c0,
+                    c1,
+                    with_alpha(WHITE, if enabled { 0.24 } else { 0.08 }),
+                    if enabled {
+                        p.on_accent
+                    } else {
+                        with_alpha(p.on_accent, 0.65)
+                    },
+                    0.30,
+                )
+            }
         }
-        let c0 = lerp_color(
-            lerp_color(p.accent, Color32::WHITE, 0.13 * t),
-            Color32::from_rgb(0, 0, 0),
-            0.22 * press,
-        );
-        let c1 = lerp_color(
-            lerp_color(p.accent_2, Color32::WHITE, 0.13 * t),
-            Color32::from_rgb(0, 0, 0),
-            0.22 * press,
-        );
-        gradient_pill(&painter, rect, rect.height() * 0.5, c0, c1);
-        painter.text(
+        ButtonKind::Secondary => {
+            let fill_a = if enabled {
+                lerp_color(p.surface_hover, p.chip_hover, t)
+            } else {
+                with_alpha(p.surface_hover, 0.45)
+            };
+            let fill_b = if enabled {
+                lerp_color(p.surface_inset, p.surface_hover, t)
+            } else {
+                with_alpha(p.surface_inset, 0.45)
+            };
+            let border = if enabled {
+                lerp_color(p.stroke_mid, with_alpha(p.accent, 0.70), t)
+            } else {
+                with_alpha(p.stroke_soft, 0.55)
+            };
+            let text = if enabled {
+                lerp_color(p.text_secondary, p.text_primary, t)
+            } else {
+                with_alpha(p.text_muted, 0.55)
+            };
+            (fill_a, fill_b, border, text, 0.14)
+        }
+        ButtonKind::AccentOutline => {
+            let (a0, a1, bd, text) = if enabled {
+                (
+                    with_alpha(p.accent, 0.14 + 0.12 * t),
+                    with_alpha(p.accent_2, 0.10 + 0.08 * t),
+                    with_alpha(p.accent, 0.42 + 0.36 * t),
+                    p.accent_text,
+                )
+            } else {
+                (
+                    with_alpha(p.accent, 0.07),
+                    with_alpha(p.accent_2, 0.05),
+                    with_alpha(p.accent, 0.20),
+                    with_alpha(p.accent_text, 0.45),
+                )
+            };
+            (a0, a1, bd, text, 0.22)
+        }
+        ButtonKind::Subscribed => (
+            with_alpha(p.accent, 0.15 + 0.10 * t),
+            with_alpha(p.accent_2, 0.08 + 0.08 * t),
+            with_alpha(p.accent, 0.44 + 0.36 * t),
+            p.accent_text,
+            0.14,
+        ),
+    };
+
+    if glow > 0.01 && t > 0.01 {
+        paint_glow(
+            &painter,
             rect.center(),
-            Align2::CENTER_CENTER,
-            "Üye ol",
-            font_xbold(font_size),
+            rect.width() * 0.95,
+            p.accent,
+            glow * t,
+        );
+    }
+    gradient_pill(&painter, rect, rect.height() * 0.5, c0, c1);
+    painter.rect_stroke(rect, cr, Stroke::new(1.0, border), StrokeKind::Inside);
+    // Degrade düğmelerde cam etkisi için ince iç ışık çizgisi.
+    if kind == ButtonKind::Primary && !loading {
+        let inner = rect.shrink(1.0);
+        let icr = CornerRadius::same((inner.height() * 0.5).round().min(255.0) as u8);
+        painter.rect_stroke(
+            inner,
+            icr,
+            Stroke::new(1.0, with_alpha(WHITE, 0.14)),
+            StrokeKind::Inside,
+        );
+    }
+
+    if loading {
+        paint_spinner(
+            &painter,
+            rect.center(),
+            rect.height() * 0.28,
+            ctx.input(|i| i.time) as f32,
             p.on_accent,
         );
+    } else {
+        // Etiket (+ isteğe bağlı ikon). Sığmazsa üç noktayla kısalır.
+        let font = font_semi(font_size);
+        let icon_w = match icon {
+            ButtonIcon::None => 0.0,
+            _ => 15.0,
+        };
+        let gap = if icon == ButtonIcon::None { 0.0 } else { 7.0 };
+        let pad_x = 12.0;
+        let avail = (rect.width() - pad_x * 2.0 - icon_w - gap).max(8.0);
+        let g = g_elide(&painter, label, font.clone(), label_color, avail);
+        let tw = g.size().x.min(avail);
+        let total = icon_w + gap + tw;
+        let sx = rect.center().x - total * 0.5;
+        let cy = rect.center().y;
+        match icon {
+            ButtonIcon::External => {
+                paint_external_icon(&painter, pos2(sx + icon_w * 0.5, cy), 14.0, label_color)
+            }
+            ButtonIcon::Check => {
+                paint_check(&painter, pos2(sx + icon_w * 0.5, cy), 9.0, label_color)
+            }
+            ButtonIcon::None => {}
+        }
+        painter.galley(
+            pos2(sx + icon_w + gap, cy - g.size().y * 0.5),
+            g,
+            label_color,
+        );
     }
-    if resp.hovered() {
+
+    if hover {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
     }
-    resp.clicked()
+    resp.clicked() && interactive
+}
+
+/// Üyelik düğmesi (kapsül): üye değilse degrade "Üye ol", üyeyse vurgu
+/// çerçeveli "Üyesin" + onay işareti. Tıklanırsa `true`.
+pub fn sub_button(ui: &mut Ui, rect: Rect, id: &str, subscribed: bool, font_size: f32) -> bool {
+    let (kind, label, icon) = if subscribed {
+        (ButtonKind::Subscribed, "Üyesin", ButtonIcon::Check)
+    } else {
+        (ButtonKind::Primary, "Üye ol", ButtonIcon::None)
+    };
+    button_core(
+        ui,
+        rect,
+        label,
+        Id::unique(id),
+        kind,
+        icon,
+        true,
+        font_size,
+        false,
+    )
 }
 
 /// Degrade dolgulu birincil düğme (hover'da ışıma). Tıklanırsa `true`.
@@ -964,62 +1087,40 @@ pub fn primary_button(
     enabled: bool,
     font_size: f32,
 ) -> bool {
-    let ctx = ui.ctx().clone();
-    let painter = ui.painter().clone();
-    let p = pal();
-    let resp = ui.interact(rect, Id::unique(id), Sense::click());
-    let hover = resp.hovered() && enabled;
-    let t = ctx.animate_bool_with_time(Id::unique((id, "hov")), hover, 0.12);
-    if t > 0.01 && enabled {
-        paint_glow(
-            &painter,
-            rect.center(),
-            rect.width() * 0.9,
-            p.accent,
-            0.20 * t,
-        );
-    }
-    let press = if resp.is_pointer_button_down_on() && enabled {
-        0.07
-    } else {
-        0.0
-    };
-    let base0 = if enabled {
-        p.accent
-    } else {
-        with_alpha(p.accent, 0.35)
-    };
-    let base1 = if enabled {
-        p.accent_2
-    } else {
-        with_alpha(p.accent_2, 0.35)
-    };
-    let c0 = lerp_color(
-        lerp_color(base0, Color32::WHITE, 0.14 * t),
-        Color32::from_rgb(0, 0, 0),
-        0.22 * press,
-    );
-    let c1 = lerp_color(
-        lerp_color(base1, Color32::WHITE, 0.14 * t),
-        Color32::from_rgb(0, 0, 0),
-        0.22 * press,
-    );
-    gradient_pill(&painter, rect, rect.height() * 0.5, c0, c1);
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
+    button_core(
+        ui,
+        rect,
         label,
-        font_xbold(font_size),
-        if enabled {
-            p.on_accent
-        } else {
-            with_alpha(p.on_accent, 0.75)
-        },
-    );
-    if hover {
-        ctx.set_cursor_icon(CursorIcon::PointingHand);
-    }
-    resp.clicked() && enabled
+        Id::unique(id),
+        ButtonKind::Primary,
+        ButtonIcon::None,
+        enabled,
+        font_size,
+        false,
+    )
+}
+
+/// Birincil düğme; `loading` iken etiket yerine dönen gösterge çizer.
+pub fn primary_button_loading(
+    ui: &mut Ui,
+    rect: Rect,
+    label: &str,
+    id: &str,
+    loading: bool,
+    enabled: bool,
+    font_size: f32,
+) -> bool {
+    button_core(
+        ui,
+        rect,
+        label,
+        Id::unique(id),
+        ButtonKind::Primary,
+        ButtonIcon::None,
+        enabled,
+        font_size,
+        loading,
+    )
 }
 
 /// İnce çerçeveli ikincil düğme. `accent` true ise vurgu tonlu olur.
@@ -1032,49 +1133,74 @@ pub fn subtle_button(
     enabled: bool,
     font_size: f32,
 ) -> bool {
+    let kind = if accent {
+        ButtonKind::AccentOutline
+    } else {
+        ButtonKind::Secondary
+    };
+    button_core(
+        ui,
+        rect,
+        label,
+        Id::unique(id),
+        kind,
+        ButtonIcon::None,
+        enabled,
+        font_size,
+        false,
+    )
+}
+
+/// Dışa açılan bağlantı düğmesi: vurgu tonlu kapsül + dış bağlantı ikonu.
+pub fn link_button(
+    ui: &mut Ui,
+    rect: Rect,
+    label: &str,
+    id: &str,
+    enabled: bool,
+    font_size: f32,
+) -> bool {
+    button_core(
+        ui,
+        rect,
+        label,
+        Id::unique(id),
+        ButtonKind::AccentOutline,
+        ButtonIcon::External,
+        enabled,
+        font_size,
+        false,
+    )
+}
+
+/// Örnek/öneri çipi: hafif zeminli, hover'da vurgu çerçeveli küçük kapsül.
+pub fn chip_button(ui: &mut Ui, rect: Rect, label: &str, id: &str, font_size: f32) -> bool {
     let ctx = ui.ctx().clone();
     let painter = ui.painter().clone();
     let p = pal();
     let resp = ui.interact(rect, Id::unique(id), Sense::click());
-    let hover = resp.hovered() && enabled;
-    let t = ctx.animate_bool_with_time(Id::unique((id, "hov")), hover, 0.10);
-    let (fill, border, text_color) = if accent {
-        (
-            lerp_color(with_alpha(p.accent, 0.12), with_alpha(p.accent, 0.24), t),
-            lerp_color(with_alpha(p.accent, 0.32), with_alpha(p.accent, 0.70), t),
-            p.accent_text,
-        )
-    } else {
-        (
-            lerp_color(p.surface_inset, p.surface_hover, t),
-            lerp_color(p.stroke_soft, p.stroke_mid, t),
-            lerp_color(p.text_secondary, p.text_primary, t),
-        )
-    };
-    let fill = if enabled {
-        fill
-    } else {
-        with_alpha(fill, 0.45)
-    };
+    let t = ctx.animate_bool_with_time(Id::unique((id, "chip-anim")), resp.hovered(), 0.12);
+    let fill = lerp_color(p.chip_hover, p.surface_hover, t);
+    let border = lerp_color(p.stroke_mid, with_alpha(p.accent, 0.55), t);
     pill(&painter, rect, fill, Some(border));
-    painter.text(
-        rect.center(),
-        Align2::CENTER_CENTER,
-        label,
-        font_semi(font_size),
-        if enabled {
-            text_color
-        } else {
-            with_alpha(text_color, 0.5)
-        },
+    let color = lerp_color(p.text_secondary, p.text_primary, t);
+    let font = font_semi(font_size);
+    let g = g_elide(&painter, label, font, color, (rect.width() - 20.0).max(8.0));
+    painter.galley(
+        pos2(
+            rect.center().x - g.size().x * 0.5,
+            rect.center().y - g.size().y * 0.5,
+        ),
+        g,
+        color,
     );
-    if hover {
+    if resp.hovered() {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
     }
-    resp.clicked() && enabled
+    resp.clicked()
 }
 
-/// Kare ikon düğmesi (hover'da yuvarlatılmış zemin). Tıklanırsa `true`.
+/// Kare ikon düğmesi: hafif zeminli, hover'da vurgu çerçeveli. Tıklanırsa `true`.
 pub fn icon_button(
     ui: &mut Ui,
     rect: Rect,
@@ -1087,23 +1213,33 @@ pub fn icon_button(
     let p = pal();
     let resp = ui.interact(rect, Id::unique(id), Sense::click());
     let hover = resp.hovered() && enabled;
-    let t = ctx.animate_bool_with_time(Id::unique((id, "hov")), hover, 0.10);
-    if t > 0.01 {
-        painter.rect_filled(rect, CornerRadius::same(10), with_alpha(p.surface_hover, t));
-        painter.rect_stroke(
-            rect,
-            CornerRadius::same(10),
-            Stroke::new(1.0, with_alpha(p.overlay, 0.07 * t)),
-            StrokeKind::Inside,
-        );
-    }
+    let t = ctx.animate_bool_with_time(Id::unique((id, "hov")), hover, 0.12);
+    let cr = CornerRadius::same(10);
+    let fill = if enabled {
+        lerp_color(with_alpha(p.surface_hover, 0.55), p.surface_hover, t)
+    } else {
+        with_alpha(p.surface_inset, 0.40)
+    };
+    painter.rect_filled(rect, cr, fill);
+    painter.rect_stroke(
+        rect,
+        cr,
+        Stroke::new(
+            1.0,
+            if enabled {
+                lerp_color(with_alpha(p.overlay, 0.07), with_alpha(p.accent, 0.50), t)
+            } else {
+                with_alpha(p.stroke_soft, 0.60)
+            },
+        ),
+        StrokeKind::Inside,
+    );
     let color = if !enabled {
         with_alpha(p.text_faint, 0.5)
     } else {
-        lerp_color(p.text_muted, p.text_primary, t)
+        lerp_color(p.text_secondary, p.text_primary, t)
     };
-    let c = rect.center();
-    draw(&painter, c, color);
+    draw(&painter, rect.center(), color);
     if hover {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
     }
