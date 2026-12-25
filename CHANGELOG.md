@@ -28,6 +28,13 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
 
 ### Düzeltilenler
 
+- `Ayarlar → Klasör seç…` penceresindeki klasör listesi taşıyor ve fare
+  tekerleğiyle kaydırılamıyordu: satırlar artık kaydırma alanının kırpılmış
+  iç çizicisiyle çiziliyor (liste dikdörtgeninin dışına taşmıyor, alt
+  düğmelerin üzerine binmiyor) ve "başa dön" isteği yalnızca bir karede
+  uygulanıyor (önceki kod her karede kaydırmayı sıfırlıyordu). Klasöre girince
+  ve `Üst dizin` ile dönünce liste baştan başlıyor; fare tekerleği iki yönde de
+  çalışıyor.
 - `Alternatiflerini bul →` ipucu, `← Geri` ve `↑ Üst dizin` düğmelerinin
   yanında küçük boş kutu (tofu) görünüyordu: `egui`'nin gömülü yazı tipinde
   ok glifleri yok. Metinlerden ok karakterleri çıkarıldı; oklar artık fonta
