@@ -1,0 +1,77 @@
+name: Hata bildirimi
+description: Uygulamada beklenmedik bir davranış bildirin
+title: "[Hata] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Hata bildirimi için teşekkürler! Lütfen sorunu olabildiğince somut
+        anlatın (hangi sekme, hangi kanal/video, ekranda ne oldu).
+        Güvenlik açıkları için lütfen **Security → Report a vulnerability** yolunu kullanın.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: Ne oldu?
+      description: Beklenen ve gerçekleşen davranışı kısaca anlatın.
+      placeholder: Örn. Alternatifler sekmesinde karta tıklayınca ... yerine ... oluyor.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Yeniden üretme adımları
+      description: Sorunu tekrar oluşturmak için adım adım anlatın.
+      placeholder: |
+        1. Uygulamayı aç
+        2. ... sekmesine geç
+        3. ... kanalını ara
+        4. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: SpARK sürümü
+      description: Sürüm numarası veya commit (örn. 0.2.0, `git rev-parse --short HEAD`)
+      placeholder: 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Kurulum biçimi
+      options:
+        - Kaynaktan derleme (cargo build / cargo run)
+        - GitHub Release paketi (install.sh)
+        - Diğer
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: İşletim sistemi ve masaüstü ortamı
+      placeholder: "Örn. Manjaro Linux (kern. 7.x), Cinnamon / X11"
+    validations:
+      required: true
+  - type: input
+    id: deps
+    attributes:
+      label: yt-dlp / ffmpeg / curl sürümleri
+      description: Ayarlar → Araçlar bölümünde görünen sürümler (ilgiliyse).
+      placeholder: "yt-dlp 2026.12.12 · ffmpeg 7.1.6 · curl 8.x"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Günlükler / ekran görüntüsü
+      description: Hata çıktısı, terminal günlükleri veya ekran görüntüsü ekleyin.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Kontrol listesi
+      options:
+        - label: Bu sorunun mevcut issue kayıtlarında olmadığını kontrol ettim.
+          required: true
+        - label: Bu bir güvenlik açığı değildir (olsaydı Security → Report a vulnerability yolunu kullanırdım).
+          required: true

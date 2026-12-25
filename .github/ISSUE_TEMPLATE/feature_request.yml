@@ -1,0 +1,55 @@
+name: Özellik önerisi
+description: Yeni bir özellik veya iyileştirme önerin
+title: "[Öneri] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Hangi sorunu çözmek istiyorsunuz?
+      description: Şu anda yaşadığınız sınırlama ya da eksiklik nedir?
+      placeholder: Örn. Videolar sekmesinde ... yapamıyorum.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Önerdiğiniz çözüm
+      description: Arayüzde nasıl görünmesini / çalışmasını istediğiniz
+      placeholder: Örn. ... düğmesi eklenebilir; ...
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Düşündüğünüz alternatifler
+      description: Varsa diğer çözümler veya geçici çözümler
+  - type: dropdown
+    id: area
+    attributes:
+      label: İlgili alan
+      multiple: true
+      options:
+        - Alternatifler sekmesi
+        - Videolar sekmesi
+        - Kolaj sekmesi
+        - Kütüphane sekmesi
+        - Ayarlar sekmesi
+        - Veri katmanı / YouTube ayrıştırma
+        - Arayüz / tema
+        - Dağıtım / paketleme / belge
+        - Diğer
+    validations:
+      required: true
+  - type: textarea
+    id: additional
+    attributes:
+      label: Ek bilgi / ekran görüntüsü
+      description: Tasarım referansı, ekran görüntüsü veya bağlantı ekleyebilirsiniz.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Kontrol listesi
+      options:
+        - label: Benzer bir önerinin daha önce açılmadığını kontrol ettim.
+          required: true
