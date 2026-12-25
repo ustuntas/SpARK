@@ -91,6 +91,9 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   `theme`, `library`, `date`, `settings`, `i18n`, `videos`, `youtube` ve
   `subscriptions` (handle normalleştirme, güncelleme, arama) modülleri için
   yeni testler eklendi.
+- **Sürüm adlandırması netleştirildi:** README'ye `v2` (ürün nesli) ile
+  `0.2.0` / `v0.2.0` (SemVer yazılım sürümü) arasındaki ayrımı açıklayan kısa
+  bir not eklendi.
 
 ## [0.2.0] — 2026-12-25
 
