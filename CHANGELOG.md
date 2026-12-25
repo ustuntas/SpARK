@@ -1,0 +1,71 @@
+# Değişiklik Günlüğü
+
+Bu projedeki önemli değişiklikler bu dosyada belgelenir.
+
+Biçim [Keep a Changelog](https://keepachangelog.com/tr/1.1.0/) temel alır ve
+proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
+
+## [Yayımlanmadı]
+
+(henüz yok)
+
+## [0.2.0] — 2026-12-25
+
+İlk herkese açık sürüm (**SpARK v2**). Rust + `egui`/`eframe` ile yazılmış,
+API anahtarı gerektirmeyen masaüstü uygulaması.
+
+### Eklenenler
+
+- **Alternatifler sekmesi**
+  - Kanal çözümleme: kanal adı, `@handle`, kanal kimliği ya da tam bağlantı.
+  - Alternatif keşfi: ilgili videolardaki kanallar + konu etiketlerinden üretilen
+    arama sorguları, TR↔EN çeviri çiftleriyle konu örtüşmesi puanlaması ve
+    `%50–%97` arası sezgisel eşleşme yüzdesi.
+  - İki sütunlu alternatif kart ızgarası, canlı filtre kutusu,
+    `Benzerlik / Abone` sıralaması, kart hover ipucu.
+  - **Alternatiften alternatife gezinme:** karta tıklayınca tarayıcı açılmaz;
+    kanal kaynak olur ve kendi alternatifleri aranır. Üst şeritteki `← Geri`
+    düğmesi gezinme geçmişindeki önceki sonuca (filtre + sıralama korunarak)
+    döner.
+  - Arayüzü birebir yansıtan iskelet yükleme ekranı ve `Tekrar dene` akışı.
+- **Videolar sekmesi**
+  - Kanalın videoları `1 Gün / 7 Gün / 30 Gün / 90 Gün / Tümü` tarih
+    filtreleriyle listelenir; `Yeni / Eski / İzlenme / Süre` sıralaması ve
+    başlık/konu araması yapılır.
+  - Devam jetonuyla `Daha fazla yükle` (30 → 60 → 90 …).
+  - `Transkript çıkar` (yt-dlp altyazısından Türkçe üstverili Markdown) ve
+    `Video indir` (kalite seçimi Ayarlar'dan) işlemleri canlı ilerleme gösterir.
+- **Kolaj sekmesi**
+  - Üye olunan kanalların son 10 videosu bento ızgarasında gösterilir.
+  - Transkripti olan videolarda alıntı döşemeleri; `Transkript` / `Transkript
+    çıkar` hapı; transkript modalı; kanal ekleme kutusu; `Yenile` ve
+    `Üyelikten çık`.
+- **Kütüphane sekmesi**
+  - Kaydedilen transkriptlerin taranması, gün filtresi, arama, sıralama,
+    Markdown görüntüleyici.
+- **Ayarlar sekmesi**
+  - Kütüphane kök dizini seçimi (klasör tarayıcı modalı), `light/dark` tema ve
+    7 renk paleti (`spark`, `ocean`, `violet`, `emerald`, `sunset`, `amber`,
+    `mint`).
+  - `Dene kanalları` listesi (varsayılan: `Veritasium`, `@AIStackEngineer`,
+    `@alexander-hitt`; en fazla 6 kanal).
+  - Transkript dili, zaman damgaları, indirme kalitesi, araç durumu.
+- **Üyelikler** — kaynak panelde ve her kartta `Üye ol / Üyesin` (uygulama içi
+  işaret; `~/.config/spark/subscriptions.json`).
+- **Arayüz** — elle çizilen özel başlık çubuğu, sekme çubuğu, kenar tutamaçları,
+  toast bildirimleri, kart-yerel modal katmanı, açık/koyu tema.
+- **Komut satırı** — `--probe`, `--videos`, `--transcript`, `--help`.
+- **Testler** — 19 birim testi (tarih, görüntülenme ayrıştırma, altyazı,
+  ayarlar, üyelikler, kolaj, takip sorgusu).
+- **Belgeler** — ayrıntılı README, katkı rehberi, davranış kuralları, güvenlik
+  politikası, sorun/PR şablonları, kurulum ve paketleme betikleri.
+
+### Düzeltilenler
+
+- Alternatif kartında açıklama metni, kanal logosuyla çakışıyordu; açıklama artık
+  logonun altından başlıyor (kart yüksekliği 142 → 168 px).
+- Kart hover ipucu ile alt rozetler üst üste biniyordu; hover'da rozetler
+  çekilip yerine `Alternatiflerini bul →` ipucu geliyor.
+
+[Yayımlanmadı]: https://github.com/ustuntas/SpARK/commits/main
+[0.2.0]: https://github.com/ustuntas/SpARK/releases/tag/v0.2.0
