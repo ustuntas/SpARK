@@ -41,7 +41,7 @@ fi
 rm -rf "dist/${NAME}"
 mkdir -p "dist/${NAME}"
 cp "$BIN" "dist/${NAME}/spark"
-cp README.md LICENSE CHANGELOG.md "dist/${NAME}/"
+cp README.md LICENSE DISCLAIMER.md CHANGELOG.md "dist/${NAME}/"
 cp packaging/spark.desktop packaging/spark.svg "dist/${NAME}/"
 tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
 (cd dist && sha256sum "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256")

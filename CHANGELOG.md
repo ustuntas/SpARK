@@ -25,6 +25,14 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   yolu ve `Dene` kanalı, `Kolaj` kanal ekleme) `Ctrl+A / C / X / V` ile
   kopyala-yapıştır ve orta tuşla seçimden yapıştırma çalışır; `eframe`'in
   `clipboard` özelliği etkinleştirildi.
+- **Yasal uyarı (yalnızca eğitim amaçlı):** `DISCLAIMER.md` eklendi (Türkçe +
+  English): uygulamanın yalnızca eğitim/araştırma amacıyla geliştirildiği,
+  hiçbir medya içeriği barındırmadığı, DRM/erişim kısıtlarını aşmadığı, telif
+  haklarına ve YouTube Hizmet Şartları'na uyumun kullanıcı sorumluluğunda
+  olduğu ve sorumluluk reddi açıklanıyor. README'de belirgin uyarı bloğu ve
+  Lisans bölümünde özet eklendi; `LICENSE` (MIT) metni değiştirilmedi.
+  `DISCLAIMER.md` sürüm paketlerine ve `docs/PUBLISHING.md` altyapı tablosuna
+  dahil edildi.
 
 ### Düzeltilenler
 

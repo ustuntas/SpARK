@@ -14,6 +14,7 @@ mekanizmayı anlattığı için değiştirilmez.
 | Dosya | İşlev |
 |---|---|
 | `LICENSE` | MIT lisansı |
+| `DISCLAIMER.md` | Yalnızca eğitim amaçlı kullanım, telif hakları ve sorumluluk reddi bildirimi (TR + EN) |
 | `README.md` | Özellikler, kurulum, kullanım, mimari, lisans |
 | `CHANGELOG.md` | Keep a Changelog biçiminde sürüm notları (`0.2.0`) |
 | `CONTRIBUTING.md` | Geliştirme ortamı, PR süreci, tasarım ilkeleri |
