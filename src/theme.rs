@@ -681,3 +681,35 @@ pub fn measure_text(painter: &Painter, text: &str, font: FontId) -> Vec2 {
         .layout_no_wrap(text.to_string(), font, pal().text_primary)
         .size()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn palettes_are_unique_and_fall_back_to_spark() {
+        let mut ids: Vec<&str> = PALETTES.iter().map(|p| p.id).collect();
+        ids.sort_unstable();
+        let mut dedup = ids.clone();
+        dedup.dedup();
+        assert_eq!(ids, dedup, "palet kimlikleri benzersiz olmalı");
+        assert_eq!(palette_def("ocean").id, "ocean");
+        assert_eq!(palette_def("bilinmeyen-palet").id, "spark");
+    }
+
+    #[test]
+    fn color_helpers_clamp_and_interpolate() {
+        let black = Color32::from_rgb(0, 0, 0);
+        let white = Color32::from_rgb(255, 255, 255);
+        assert_eq!(lerp_color(black, white, 0.0), black);
+        assert_eq!(lerp_color(black, white, 1.0), white);
+        let half = lerp_color(black, white, 0.5);
+        assert_eq!(half.to_srgba_unmultiplied(), [128, 128, 128, 255]);
+        // 0..1 dışı değerler kırpılır.
+        assert_eq!(lerp_color(black, white, -1.0), black);
+        assert_eq!(lerp_color(black, white, 2.0), white);
+        assert_eq!(with_alpha(white, 0.5).to_srgba_unmultiplied()[3], 128);
+        assert_eq!(with_alpha(white, 2.0).to_srgba_unmultiplied()[3], 255);
+        assert_eq!(with_alpha(white, -1.0).to_srgba_unmultiplied()[3], 0);
+    }
+}

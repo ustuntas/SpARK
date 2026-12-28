@@ -796,3 +796,43 @@ static STOPWORDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     .map(|s| -> &'static str { Box::leak(s.into_boxed_str()) })
     .collect()
 });
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_and_fold() {
+        assert_eq!(clean("  Merhaba   dünya\n\tyeni  "), "Merhaba dünya yeni");
+        assert_eq!(fold_tr("Ağaç Işık İçin Şğüı"), "agac isik icin sgui");
+        assert_eq!(fold_tr("IŞIK"), "isik");
+        assert_eq!(
+            tokenize("Evrim Ağacı ve Bilim!"),
+            ["evrim", "agaci", "ve", "bilim"]
+        );
+        assert_eq!(title_case("bilim"), "Bilim");
+        assert_eq!(title_case(""), "");
+    }
+
+    #[test]
+    fn topic_tokens_and_stopwords() {
+        assert!(is_stopword("ve"));
+        assert!(is_stopword("Ve"));
+        assert!(!is_stopword("kuantum"));
+        assert!(is_topic_token("kuantum"));
+        assert!(!is_topic_token("ve"));
+        assert!(!is_topic_token("12"));
+        assert!(!is_topic_token("ab"));
+    }
+
+    #[test]
+    fn topic_matches_across_languages() {
+        let hay: HashSet<String> = ["uzay", "fizik"].iter().map(|s| s.to_string()).collect();
+        assert!(topic_matches("uzay", &hay));
+        assert!(topic_matches("space", &hay)); // TR↔EN çeviri çifti
+        assert!(topic_matches("physics", &hay));
+        assert!(!topic_matches("mutfak", &hay));
+        assert!(translation_partners("fizik").is_some());
+        assert!(translation_partners("olmayan-kelime").is_none());
+    }
+}

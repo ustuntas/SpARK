@@ -704,4 +704,33 @@ mod tests {
         assert_eq!(count(1, "video", "video", "videos"), "1 video");
         set_lang(Lang::Tr);
     }
+
+    #[test]
+    fn dialect_helpers_and_fallback() {
+        let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        set_lang(Lang::Tr);
+        assert_eq!(count(1, "kanal", "channel", "channels"), "1 kanal");
+        assert_eq!(relative("2 hafta önce"), "2 hafta önce");
+        assert_eq!(localize_stat("10 Mn görüntüleme"), "10 Mn görüntüleme");
+        assert_eq!(fmt("{} ve {}", &["a".into()]), "a ve {}");
+        assert_eq!(Lang::Tr.code(), "tr");
+        assert_eq!(Lang::Tr.label(), "Türkçe");
+
+        set_lang(Lang::En);
+        assert_eq!(relative("1 saat önce"), "1 hour ago");
+        assert_eq!(relative("2 saat önce"), "2 hours ago");
+        assert_eq!(relative("az önce"), "just now");
+        assert_eq!(relative("dün"), "yesterday");
+        assert_eq!(relative("geçen hafta"), "geçen hafta");
+        assert_eq!(
+            localize_meta("İngilizce (elle eklendi)"),
+            "English (manual)"
+        );
+        assert_eq!(localize_stat("1 video"), "1 video");
+        assert_eq!(localize_stat("2 video"), "2 videos");
+        assert_eq!(localize_stat("860 B video"), "860K videos");
+        assert_eq!(Lang::En.code(), "en");
+        assert_eq!(Lang::En.label(), "English");
+        set_lang(Lang::Tr);
+    }
 }

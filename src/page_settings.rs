@@ -792,7 +792,12 @@ impl SettingsPage {
             rows.push(String::new());
             changed = true;
         } else {
-            let next: Vec<String> = rows.iter().map(|s| s.trim().to_string()).collect();
+            // Düzenleme için eklenen boş satırlar ayarlara yazılmaz; yalnızca
+            // kullanıcı bir satırı doldurduğunda/boşalttığında değişiklik sayılır.
+            let mut next: Vec<String> = rows.iter().map(|s| s.trim().to_string()).collect();
+            while next.last().map(|s| s.is_empty()).unwrap_or(false) {
+                next.pop();
+            }
             if next != settings.samples {
                 settings.samples = next;
                 changed = true;
@@ -1276,6 +1281,9 @@ impl SettingsPage {
                     .current
                     .file_name()
                     .map(|n| n.to_string_lossy().into_owned());
+                // Kaydırmayı başa alma isteği yalnızca bir kez uygulanır; her karede
+                // 0.0 zorlanırsa fare tekerleğiyle kaydırma kalıcı olmaz.
+                let scroll_to_top = std::mem::take(&mut b.scroll_top);
                 ui.scope_builder(
                     UiBuilder::new()
                         .max_rect(list_rect.shrink(6.0))
@@ -1284,10 +1292,13 @@ impl SettingsPage {
                         let mut sa = egui::ScrollArea::vertical()
                             .id_salt("set-dir-list")
                             .auto_shrink([false, false]);
-                        if b.scroll_top {
+                        if scroll_to_top {
                             sa = sa.vertical_scroll_offset(0.0);
                         }
                         sa.show(ui, |ui| {
+                            // Liste çizimleri görünüm alanına kırpılan iç painter ile yapılır;
+                            // dış painter kullanılırsa satırlar listenin dışına taşar.
+                            let pr = ui.painter().clone();
                             ui.spacing_mut().item_spacing = vec2(0.0, 2.0);
                             let row_w = ui.available_width();
                             if dirs.is_empty() {

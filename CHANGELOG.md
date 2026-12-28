@@ -28,6 +28,13 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
 
 ### Düzeltilenler
 
+- `Ayarlar → Klasör seç…` penceresindeki klasör listesi taşıyor ve fare
+  tekerleğiyle kaydırılamıyordu: satırlar artık kaydırma alanının kırpılmış
+  iç çizicisiyle çiziliyor (liste dikdörtgeninin dışına taşmıyor, alt
+  düğmelerin üzerine binmiyor) ve "başa dön" isteği yalnızca bir karede
+  uygulanıyor (önceki kod her karede kaydırmayı sıfırlıyordu). Klasöre girince
+  ve `Üst dizin` ile dönünce liste baştan başlıyor; fare tekerleği iki yönde de
+  çalışıyor.
 - `Alternatiflerini bul →` ipucu, `← Geri` ve `↑ Üst dizin` düğmelerinin
   yanında küçük boş kutu (tofu) görünüyordu: `egui`'nin gömülü yazı tipinde
   ok glifleri yok. Metinlerden ok karakterleri çıkarıldı; oklar artık fonta
@@ -42,6 +49,20 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
   ışımasını ve basma geri bildirimini paylaşıyor; `Ara`, `Tekrar dene`,
   `← Geri`, `Kanalı YouTube'da aç`, `Daha fazla yükle`, örnek çipler ve
   `Benzerlik / Abone` seçicisi ortak bileşenlere taşındı.
+- `/c/` ve `/user/` biçimli eski kanal bağlantıları normalleştirilirken kanal
+  adı kayboluyordu (`https://www.youtube.com/c` gibi); artık ada göre tam
+  kanal adresine (`/c/SomeName`, `/user/OldUser`) çevriliyor. Göreli tarih
+  ayrıştırması `dün` ve `bugün` ifadelerini de tanıyor.
+
+### Değiştirilenler
+
+- **Dene kanalları varsayılanları:** fabrika ayarındaki hazır çipler artık
+  yalnızca `@TED` ve `@TEDEd`; `Varsayılana dön` bu iki kanalı yazar.
+  Ayarlar kartındaki düzenleme için eklenen boş satırlar artık ayar dosyasına
+  yazılmıyor.
+- **Test kapsamı genişletildi:** birim testleri 21 → 45'e çıkarıldı; `text`,
+  `theme`, `library`, `date`, `settings`, `i18n`, `videos` ve `youtube`
+  modülleri için yeni testler eklendi.
 
 ## [0.2.0] — 2026-12-25
 

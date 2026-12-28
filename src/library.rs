@@ -717,5 +717,78 @@ mod tests {
             "stealth-is-so-much-weirder-than-i-thought"
         );
         assert_eq!(slugify("Türkçe Başlık: Şğüı"), "turkce-baslik-sgui");
+        assert_eq!(slugify("!!!"), "video");
+        // Uzun başlıklar 56 karakterlik güvenli sınıra kırpılır.
+        let long = "a ".repeat(100);
+        assert!(slugify(&long).chars().count() <= 56);
+        assert!(sanitize_dir_name(&"x".repeat(200)).chars().count() <= 80);
+        assert_eq!(sanitize_dir_name("   "), "kanal");
+    }
+
+    #[test]
+    fn stamps_and_sizes() {
+        assert_eq!(time_stamp(0), "00:00");
+        assert_eq!(time_stamp(59), "00:59");
+        assert_eq!(time_stamp(65), "01:05");
+        assert_eq!(time_stamp(3600), "1:00:00");
+        assert_eq!(time_stamp(3723), "1:02:03");
+        assert_eq!(human_bytes(0), "0 B");
+        assert_eq!(human_bytes(1023), "1023 B");
+        assert_eq!(human_bytes(1024), "1,0 KB");
+        assert_eq!(human_bytes(1536), "1,5 KB");
+        assert_eq!(human_bytes(5 * 1024 * 1024), "5,0 MB");
+    }
+
+    #[test]
+    fn channel_paths() {
+        let root = Path::new("/kütüphane");
+        assert_eq!(
+            channel_dir(root, "Evrim Ağacı"),
+            Path::new("/kütüphane/Evrim Ağacı")
+        );
+        assert_eq!(
+            transcripts_dir(root, "Evrim Ağacı"),
+            Path::new("/kütüphane/Evrim Ağacı/transkriptler")
+        );
+        assert_eq!(
+            videos_dir(root, "Evrim Ağacı"),
+            Path::new("/kütüphane/Evrim Ağacı/videolar")
+        );
+        assert_eq!(
+            index_path(root, "Evrim Ağacı"),
+            Path::new("/kütüphane/Evrim Ağacı/kitaplik.json")
+        );
+        assert_eq!(
+            transcript_url("abc123"),
+            "https://www.youtube.com/watch?v=abc123"
+        );
+    }
+
+    #[test]
+    fn index_roundtrip() {
+        let root = std::env::temp_dir().join(format!(
+            "spark-test-index-{}-{}",
+            std::process::id(),
+            date::unix_now()
+        ));
+        let idx = ChannelIndex {
+            channel_id: "UC1".into(),
+            channel_title: "Test Kanalı".into(),
+            channel_handle: "@test".into(),
+            channel_url: "https://www.youtube.com/channel/UC1".into(),
+            topics: vec!["bilim".into()],
+            updated_at: 123,
+            ..Default::default()
+        };
+        assert!(load_index(&root, "Test Kanalı").is_none());
+        save_index(&root, &idx).expect("dizin yazılabilmeli");
+        let got = load_index(&root, "Test Kanalı").expect("dizin geri okunmalı");
+        assert_eq!(got.channel_id, "UC1");
+        assert_eq!(got.channel_title, "Test Kanalı");
+        assert_eq!(got.channel_handle, "@test");
+        assert_eq!(got.channel_url, "https://www.youtube.com/channel/UC1");
+        assert_eq!(got.topics, vec!["bilim"]);
+        assert_eq!(got.updated_at, 123);
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

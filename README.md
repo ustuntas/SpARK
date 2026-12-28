@@ -42,8 +42,7 @@ vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarla
 Üstteki sekme çubuğu beş bölümden oluşur (`Alternatifler`, `Videolar`,
 `Kolaj`, `Kütüphane`, `Ayarlar`); alt başlık etkin sekmeye göre değişir ve
 başlık çubuğunda küçük bir **v2** rozeti bulunur. Boş sekmelerdeki **“Dene:”**
-çipleri Ayarlar → **Dene kanalları** kartından düzenlenir (varsayılan:
-`Veritasium`, `@AIStackEngineer`, `@alexander-hitt`).
+çipleri Ayarlar → **Dene kanalları** kartından düzenlenir (varsayılan: `@TED`, `@TEDEd`).
 
 ### 1. Alternatifler (v1 özellikleri)
 
@@ -202,8 +201,8 @@ kanalları**, sağda **Transkript ve indirme** ile **Araçlar**.
   da bağlantı…`). Başlık sağındaki `+ Kanal ekle` yeni satır ekler; 3'ten fazla
   satırda her satırın sağında `×` silme düğmesi çıkar. Değişiklikler anında
   `settings.json`'a yazılır; boş bırakılan satırlar çiplerde gizlenir.
-  `Varsayılana dön` listeyi fabrika değerlerine (`Veritasium`,
-  `@AIStackEngineer`, `@alexander-hitt`) döndürür.
+  `Varsayılana dön` listeyi fabrika değerlerine (`@TED`, `@TEDEd`)
+  döndürür.
 - **Transkript ve indirme** — `Altyazı dili` (`Otomatik`, `Türkçe`, `İngilizce`;
   tercih edilen dil yoksa sırayla diğerine düşülür), zaman damgaları anahtarı
   (Markdown dosyasındaki `[mm:ss]` damgaları), video indirme kalitesi
@@ -279,7 +278,7 @@ cargo build --release
 cargo build --offline          # debug: ~1–5 sn artımlı derleme
 
 # Testler:
-cargo test                     # 21 test
+cargo test                     # 45 test
 ```
 
 Çalıştırma:
@@ -473,7 +472,7 @@ kaydedilir. Örnek:
   "transcript_pref": "auto",
   "timestamps": true,
   "download_quality": "1080",
-  "samples": ["Veritasium", "@AIStackEngineer", "@alexander-hitt"]
+  "samples": ["@TED", "@TEDEd"]
 }
 ```
 
@@ -486,7 +485,7 @@ kaydedilir. Örnek:
 | `transcript_pref` | `"auto"`, `"tr"`, `"en"` | `"auto"` |
 | `timestamps` | `true` / `false` | `true` |
 | `download_quality` | `"1080"`, `"720"`, `"best"` | `"1080"` |
-| `samples` | en çok 6 kanal girdisi (ad, `@handle` ya da bağlantı); boşlar atılır, tekrarlar (büyük/küçük harf duyarsız) ve kırpılmış boşluklar temizlenir; alan yoksa varsayılan 3 kanal, boş dizi ise çip yok | `["Veritasium", "@AIStackEngineer", "@alexander-hitt"]` |
+| `samples` | en çok 6 kanal girdisi (ad, `@handle` ya da bağlantı); boşlar atılır, tekrarlar (büyük/küçük harf duyarsız) ve kırpılmış boşluklar temizlenir; alan yoksa varsayılan 2 kanal (`@TED`, `@TEDEd`), boş dizi ise çip yok | `["@TED", "@TEDEd"]` |
 
 Bilinmeyen ya da bozuk alanlar varsayılana düşer; dosya yoksa tümüyle
 varsayılanlar kullanılır (`Settings::load` → `Settings::from_value`).
@@ -775,24 +774,19 @@ src/
 
 - Hızlı derleme: `cargo build --offline` (önbellekteki crates ile ~1–5 sn
   artımlı). Uyarısız derleme hedeflenir: 0 uyarı, 0 hata.
-- Testler: `cargo test` (21 test — `date::roundtrip_dates`,
-  `date::durations`, `videos::views_parsing`, `videos::sub_listing`,
-  `videos::json3_parsing`, `library::names`, `settings::defaults_include_samples`,
-  `settings::samples_parsing`, `subscriptions::add_remove_contains`,
-  `subscriptions::json_roundtrip`, `subscriptions::keys_fall_back_to_handle_and_title`,
-  `page_collage::excerpt_extracts_quote_and_stamp`,
-  `page_collage::excerpt_without_timestamps`,
-  `page_collage::truncation_respects_word_boundary`,
-  `page_collage::collage_rows_follow_slots`,
-  `youtube::tests::followup_query_prefers_handle`,
-  `youtube::tests::followup_query_adds_at_sign_to_bare_handle`,
-  `youtube::tests::followup_query_falls_back_to_channel_url`,
-  `youtube::tests::followup_query_falls_back_to_title_then_none`,
-  `i18n::tests::translates_and_falls_back`,
-  `i18n::tests::format_macro_and_plural`).
+- Testler: `cargo test` (45 test) — `date` (takvim dönüşümü, ISO/süre
+  ayrıştırma, göreli zaman), `text` (Türkçe katlama, durak kelimeler, TR↔EN
+  konu eşleşmesi), `theme` (palet kimlikleri, renk yardımcıları), `library`
+  (ad temizleme, yol/dizin, insan-okunur boyut, dizin JSON gidiş-dönüş),
+  `videos` (görüntülenme, altyazı listesi, JSON3, VTT, indirme yüzdesi),
+  `youtube` (takip sorgusu, kanal URL normalleştirme, anahtar kelimeler,
+  avatar küçültme, kompakt sayılar, HTML/JSON ayrıştırma), `settings`
+  (varsayılanlar, örnek kanallar, alan ayrıştırma, sınırlama), `subscriptions`,
+  `page_collage`, `i18n` (çeviri, çoğul, göreli zaman, üstveri/istatistik
+  yerelleştirme).
 - Kalite kapıları: `cargo fmt --all -- --check`, `cargo clippy --all-targets`,
-  `cargo build --locked`, `cargo test --locked` — her değişiklikte yerelde
-  çalıştırılır.
+  `cargo build --locked`, `cargo test --locked`, `RUSTDOCFLAGS="-D warnings"
+  cargo doc --no-deps` — her değişiklikte yerelde çalıştırılır.
 - Sürüm ve dağıtım: `Cargo.toml` sürümü + `CHANGELOG.md` güncellenir; `v*`
   etiketi gönderilir, `scripts/package-release.sh` x86_64/aarch64 paketlerini
   üretir ve paketler GitHub Release'e eklenir. `scripts/install.sh` release'ten

@@ -50,9 +50,10 @@ cd SpARK
 
 cargo build                  # hata ayıklama derlemesi (~1–5 sn artımlı)
 cargo run                    # uygulamayı başlat
-cargo test                   # birim testleri (21 test)
+cargo test                   # birim testleri (45 test)
 cargo fmt --check            # biçim denetimi
-cargo clippy --all-targets   # ipuçları
+cargo clippy --all-targets   # ipuçları (-D warnings)
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps  # belge denetimi
 cargo build --release        # dağıtım derlemesi (LTO, strip)
 ```
 
