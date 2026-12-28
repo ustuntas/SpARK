@@ -23,6 +23,13 @@ vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarla
 > `richGridRenderer` + devam (continuation) istekleri. Transkript ve video
 > indirme için sistemdeki `yt-dlp` (ve birleştirme için `ffmpeg`) kullanılır.
 
+> [!IMPORTANT]
+> **Yalnızca eğitim ve araştırma amaçlıdır / For educational and research use only.**
+> SpARK hiçbir medya içeriği barındırmaz veya dağıtmaz; telif korumasını,
+> DRM'yi ya da erişim kısıtlarını aşmaz. Uygulamayı kullanarak YouTube Hizmet
+> Şartları'na ve yürürlükteki telif mevzuatına uymakla yükümlüsünüz. Ayrıntılar
+> ve sorumluluk reddi: [DISCLAIMER.md](DISCLAIMER.md).
+
 ## Ekran görüntüleri
 
 | Karşılama ekranı (Türkçe) | Alternatif kanallar (Türkçe) |
@@ -824,3 +831,23 @@ Hata bildirimi ve öneri için hazır şablonlar
 SpARK, YouTube veya Google ile ilişkili değildir. YouTube, Google LLC'nin
 tescilli markasıdır. Uygulama yalnızca herkese açık sayfaları okur ve indirdiği
 verileri kullanıcının seçtiği kendi dizinlerine kaydeder.
+
+### Yasal uyarı (yalnızca eğitim amaçlı)
+
+SpARK **yalnızca eğitim, araştırma ve kişisel öğrenme amacıyla** geliştirilmiş
+bir araçtır. Hiçbir medya içeriği barındırmaz, dağıtmaz veya yayınlamaz; telif
+korumasını, dijital hak yönetimini (DRM) ya da ücretli/abonelik içeriklerinin
+erişim kısıtlarını aşmaz. Transkript ve video indirme işlemleri, kullanıcının
+kendi sisteminde kurulu `yt-dlp` aracı üzerinden, yalnızca herkese açık
+sayfalardaki verilerle yapılır.
+
+Kullanıcılar **YouTube Hizmet Şartları'na** ve yürürlükteki telif hakları
+mevzuatına uymakla yükümlüdür. İndirilen veya kaydedilen içerikler hak
+sahibinin izni olmadan çoğaltılmamalı, paylaşılmamalı, yeniden yayınlanmamalı
+veya ticari amaçla kullanılmamalıdır. Yazılım **"olduğu gibi"** sunulur;
+geliştirici, uygulamanın kullanımından doğabilecek doğrudan/dolaylı
+zararlardan veya üçüncü kişilerce ileri sürülebilecek telif ihlali taleplerinden
+sorumlu tutulamaz.
+
+Tam metin (Türkçe + English): **[DISCLAIMER.md](DISCLAIMER.md)**. Bu belge MIT
+Lisansı'nın yerini almaz; lisans metni [`LICENSE`](LICENSE) dosyasındadır.
