@@ -749,23 +749,8 @@ impl VideosPage {
             x += lw + 10.0;
             for (i, s) in samples.iter().enumerate() {
                 let r = Rect::from_min_size(pos2(x, y), vec2(widths[i], chip_h));
-                let resp = ui.interact(r, Id::unique(("vid-sample", i)), Sense::click());
-                let t = ctx.animate_bool_with_time(
-                    Id::unique(("vid-sample-anim", i)),
-                    resp.hovered(),
-                    0.12,
-                );
-                let fill = lerp_color(p.surface_inset, p.chip_hover, t);
-                let border = lerp_color(p.stroke_soft, with_alpha(p.accent, 0.55), t);
-                pill(&painter, r, fill, Some(border));
-                painter.text(
-                    r.center(),
-                    Align2::CENTER_CENTER,
-                    s.as_str(),
-                    chip_font.clone(),
-                    lerp_color(p.text_secondary, p.text_primary, t),
-                );
-                if resp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                let cid = format!("vid-sample-{i}");
+                if widgets::chip_button(ui, r, s.as_str(), &cid, 12.5) {
                     start_sample = Some(s.clone());
                 }
                 x += widths[i] + gap;

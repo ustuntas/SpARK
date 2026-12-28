@@ -7,7 +7,24 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
 
 ## [Yayımlanmadı]
 
-(henüz yok)
+### Eklenenler
+
+- **Panoyla metin girişi:** tüm arama ve metin alanlarında (`Alternatifler`
+  araması, liste filtresi, `Videolar` ve `Kütüphane` aramaları, `Ayarlar` klasör
+  yolu ve `Dene` kanalı, `Kolaj` kanal ekleme) `Ctrl+A / C / X / V` ile
+  kopyala-yapıştır ve orta tuşla seçimden yapıştırma çalışır; `eframe`'in
+  `clipboard` özelliği etkinleştirildi.
+
+### Düzeltilenler
+
+- `Kanalı YouTube'da aç` düğmesinin etiketi düğme sınırını aşıp `Üye ol`
+  düğmesinin üzerine biniyordu; iki düğme artık tam genişlikte alt alta
+  duruyor ve uzun etiketler üç noktayla kısalıyor.
+- Düğmeler tek görsel dile kavuştu: birincil, ikincil, vurgulu ikincil,
+  üyelik, simge ve çip düğmeleri aynı kapsül biçimini, iç çerçeveyi, hover
+  ışımasını ve basma geri bildirimini paylaşıyor; `Ara`, `Tekrar dene`,
+  `← Geri`, `Kanalı YouTube'da aç`, `Daha fazla yükle`, örnek çipler ve
+  `Benzerlik / Abone` seçicisi ortak bileşenlere taşındı.
 
 ## [0.2.0] — 2026-12-25
 
