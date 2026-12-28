@@ -22,6 +22,7 @@ mekanizmayı anlattığı için değiştirilmez.
 | `SECURITY.md` | Güvenlik açığı bildirim politikası |
 | `.github/ISSUE_TEMPLATE/*` | Hata ve özellik önerisi formları |
 | `.github/PULL_REQUEST_TEMPLATE.md` | PR kontrol listesi |
+| `.github/dependabot.yml` | Haftalık crate güncellemeleri |
 | `packaging/spark.desktop`, `packaging/spark.svg` | Masaüstü kısayolu ve simge |
 | `scripts/install.sh` | Release'ten indirip kuran dağıtım betiği |
 | `scripts/package-release.sh` | Yerel release paketi (`dist/…tar.gz + .sha256`) |
