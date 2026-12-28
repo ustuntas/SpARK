@@ -9,11 +9,13 @@ use eframe::egui::{
     UiBuilder, pos2, vec2,
 };
 
+use crate::i18n::{self, Lang};
 use crate::library;
 use crate::settings::{self, DownloadQuality, MAX_SAMPLES, Settings, ThemeMode, TranscriptPref};
+use crate::tf;
 use crate::theme::*;
 use crate::videos;
-use crate::widgets::{self, AppMsg, PillIcon, PillOpts};
+use crate::widgets::{self, AppMsg, ButtonIcon, PillIcon, PillOpts};
 
 // ---------------------------------------------------------------------------
 // Klasör tarayıcı durumu
@@ -79,7 +81,7 @@ impl DirBrowser {
                 self.dirs = dirs;
             }
             Err(e) => {
-                self.error = Some(format!("Klasör okunamadı: {e}"));
+                self.error = Some(tf!("Klasör okunamadı: {}", e));
             }
         }
         self.typed = self.current.display().to_string();
@@ -91,7 +93,7 @@ impl DirBrowser {
             self.scroll_top = true;
             self.load();
         } else {
-            self.error = Some(format!("Klasör bulunamadı: {}", path.display()));
+            self.error = Some(tf!("Klasör bulunamadı: {}", path.display()));
         }
     }
 
@@ -115,7 +117,7 @@ impl DirBrowser {
             self.error = None;
             let _ = name;
         } else {
-            self.error = Some(format!("Klasör bulunamadı: {}", p.display()));
+            self.error = Some(tf!("Klasör bulunamadı: {}", p.display()));
         }
     }
 }
@@ -184,14 +186,17 @@ impl SettingsPage {
         painter.text(
             pos2(area.left() + 2.0, area.top() + 20.0),
             Align2::LEFT_CENTER,
-            "Ayarlar",
+            i18n::tr("Ayarlar"),
             font_xbold(19.0),
             p.text_primary,
         );
-        let sub = "Görünüm, kütüphane dizini, transkript ve indirme tercihleri";
+        let sub = i18n::tr("Görünüm, kütüphane dizini, transkript ve indirme tercihleri");
         painter.text(
             pos2(
-                area.left() + 2.0 + measure_text(&painter, "Ayarlar", font_xbold(19.0)).x + 14.0,
+                area.left()
+                    + 2.0
+                    + measure_text(&painter, i18n::tr("Ayarlar"), font_xbold(19.0)).x
+                    + 14.0,
                 area.top() + 22.0,
             ),
             Align2::LEFT_CENTER,
@@ -200,7 +205,7 @@ impl SettingsPage {
             p.text_muted,
         );
         // Kaydedildi bilgisi
-        let sp = format!("Ayarlar kaydedildi · {}", settings.root_path().display());
+        let sp = tf!("Ayarlar kaydedildi · {}", settings.root_path().display());
         let sg = widgets::g_elide(
             &painter,
             &sp,
@@ -243,6 +248,7 @@ impl SettingsPage {
                 sa.show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, gap);
                     let width = ui.available_width();
+                    self.ui_language(ui, width, settings, outbox);
                     self.ui_appearance(ui, width, settings, outbox);
                     self.ui_library(ui, width, settings, outbox, &mut new_root);
                     self.ui_samples(ui, width, settings, outbox);
@@ -277,7 +283,7 @@ impl SettingsPage {
             match settings::ensure_dir(&root) {
                 Ok(()) => {
                     settings.root_dir = root.display().to_string();
-                    self.changed(outbox, "Kütüphane dizini güncellendi");
+                    self.changed(outbox, i18n::tr("Kütüphane dizini güncellendi"));
                 }
                 Err(e) => outbox.push(AppMsg::Toast(e)),
             }
@@ -327,6 +333,53 @@ impl SettingsPage {
     // Görünüm kartı: tema modu + palet seçimi
     // -----------------------------------------------------------------------
 
+    // -----------------------------------------------------------------------
+    // Dil kartı: Türkçe / English
+    // -----------------------------------------------------------------------
+
+    fn ui_language(
+        &mut self,
+        ui: &mut Ui,
+        width: f32,
+        settings: &mut Settings,
+        outbox: &mut Vec<AppMsg>,
+    ) {
+        let ctx = ui.ctx().clone();
+        let p = pal();
+        let card_h = 54.0 + 52.0 + 14.0;
+        let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
+        let painter = ui.painter().clone();
+        widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
+        let y = rect.top()
+            + Self::section_header(&painter, rect, i18n::tr("Dil"), i18n::tr("arayüz dili"));
+        let x0 = rect.left() + 22.0;
+        let inner_w = width - 44.0;
+        let seg = Rect::from_min_size(pos2(x0, y + 6.0), vec2(inner_w, 38.0));
+        let cur = usize::from(settings.lang == Lang::En);
+        // Dil adları her zaman kendi dillerinde gösterilir.
+        if let Some(i) = widgets::segmented(
+            ui,
+            seg,
+            &[Lang::Tr.label(), Lang::En.label()],
+            cur,
+            "set-ui-lang",
+            12.5,
+        ) {
+            let new = if i == 1 { Lang::En } else { Lang::Tr };
+            if new != settings.lang {
+                settings.lang = new;
+                i18n::set_lang(new);
+                let toast = if new == Lang::En {
+                    i18n::tr("Dil İngilizce olarak ayarlandı")
+                } else {
+                    i18n::tr("Dil Türkçe olarak ayarlandı")
+                };
+                self.changed(outbox, toast);
+                ctx.request_repaint();
+            }
+        }
+    }
+
     fn ui_appearance(
         &mut self,
         ui: &mut Ui,
@@ -347,21 +400,31 @@ impl SettingsPage {
         let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
         let painter = ui.painter().clone();
         widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
-        let mut y =
-            rect.top() + Self::section_header(&painter, rect, "Görünüm", "tema ve vurgu rengi");
+        let mut y = rect.top()
+            + Self::section_header(
+                &painter,
+                rect,
+                i18n::tr("Görünüm"),
+                i18n::tr("tema ve vurgu rengi"),
+            );
 
         // Tema modu
         let x0 = rect.left() + 22.0;
-        Self::label(&painter, x0, y + 14.0, "Tema");
+        Self::label(&painter, x0, y + 14.0, i18n::tr("Tema"));
         let seg = Rect::from_min_size(pos2(x0 + 70.0, y + 14.0 - 17.0), vec2(188.0, 34.0));
         let cur_theme = if settings.theme == ThemeMode::Light {
             1
         } else {
             0
         };
-        if let Some(i) =
-            widgets::segmented(ui, seg, &["Koyu", "Açık"], cur_theme, "set-theme", 12.5)
-        {
+        if let Some(i) = widgets::segmented(
+            ui,
+            seg,
+            &[i18n::tr("Koyu"), i18n::tr("Açık")],
+            cur_theme,
+            "set-theme",
+            12.5,
+        ) {
             let mode = if i == 1 {
                 ThemeMode::Light
             } else {
@@ -372,9 +435,9 @@ impl SettingsPage {
                 self.changed(
                     outbox,
                     if i == 1 {
-                        "Açık tema uygulandı"
+                        i18n::tr("Açık tema uygulandı")
                     } else {
-                        "Koyu tema uygulandı"
+                        i18n::tr("Koyu tema uygulandı")
                     },
                 );
             }
@@ -384,7 +447,7 @@ impl SettingsPage {
         painter.text(
             pos2(seg.right() + 12.0, seg.center().y),
             Align2::LEFT_CENTER,
-            format!("Palet: {}", cur_pal.name),
+            tf!("Palet: {}", i18n::tr(cur_pal.name)),
             font_regular(11.5),
             p.text_muted,
         );
@@ -442,7 +505,7 @@ impl SettingsPage {
             painter.text(
                 pos2(cr.left() + 12.0, cr.top() + 54.0),
                 Align2::LEFT_CENTER,
-                def.name,
+                i18n::tr(def.name),
                 font_semi(12.0),
                 if selected {
                     p.text_primary
@@ -454,7 +517,7 @@ impl SettingsPage {
                 let chk = pos2(cr.right() - 16.0, cr.top() + 54.0);
                 widgets::paint_check(&painter, chk, 10.0, def.accent);
             } else {
-                let hint = def.hint;
+                let hint = i18n::tr(def.hint);
                 let hg = widgets::g_elide(
                     &painter,
                     hint,
@@ -472,8 +535,8 @@ impl SettingsPage {
             && settings.palette != id
         {
             settings.palette = id.to_string();
-            let name = palette_def(id).name;
-            self.changed(outbox, &format!("{name} paleti uygulandı"));
+            let name = i18n::tr(palette_def(id).name);
+            self.changed(outbox, &tf!("{} paleti uygulandı", name));
         }
     }
 
@@ -494,7 +557,12 @@ impl SettingsPage {
         let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
         let painter = ui.painter().clone();
         widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
-        Self::section_header(&painter, rect, "Kütüphane", "ana dizin ve istatistikler");
+        Self::section_header(
+            &painter,
+            rect,
+            i18n::tr("Kütüphane"),
+            i18n::tr("ana dizin ve istatistikler"),
+        );
         let x0 = rect.left() + 22.0;
         let inner_w = width - 44.0;
 
@@ -533,14 +601,21 @@ impl SettingsPage {
         // Düğmeler: Klasör seç… / Dizini aç
         let by = path_box.bottom() + 12.0;
         let pick_rect = Rect::from_min_size(pos2(x0, by), vec2(136.0, 36.0));
-        if widgets::primary_button(ui, pick_rect, "Klasör seç…", "set-pick-root", true, 12.5) {
+        if widgets::primary_button(
+            ui,
+            pick_rect,
+            i18n::tr("Klasör seç…"),
+            "set-pick-root",
+            true,
+            12.5,
+        ) {
             self.browser = Some(DirBrowser::open(&root));
         }
         let open_rect = Rect::from_min_size(pos2(pick_rect.right() + 8.0, by), vec2(116.0, 36.0));
         if widgets::subtle_button(
             ui,
             open_rect,
-            "Dizini aç",
+            i18n::tr("Dizini aç"),
             "set-open-root",
             false,
             true,
@@ -555,10 +630,10 @@ impl SettingsPage {
         }
         let stats = library::library_stats(&root);
         let st_txt = format!(
-            "{} kanal · {} transkript · {} video · {}",
-            stats.channels,
-            stats.transcripts,
-            stats.videos,
+            "{} · {} · {} · {}",
+            i18n::count(stats.channels, "kanal", "channel", "channels"),
+            i18n::count(stats.transcripts, "transkript", "transcript", "transcripts"),
+            i18n::count(stats.videos, "video", "video", "videos"),
             library::human_bytes(stats.bytes)
         );
         let sg = widgets::g_elide(
@@ -576,7 +651,9 @@ impl SettingsPage {
         );
 
         // Açıklama
-        let hint = "Transkriptler ve indirilen videolar bu dizin altında kanal adıyla açılan klasörlerde saklanır: <Kanal Adı>/transkriptler ve <Kanal Adı>/videolar.";
+        let hint = i18n::tr(
+            "Transkriptler ve indirilen videolar bu dizin altında kanal adıyla açılan klasörlerde saklanır: <Kanal Adı>/transkriptler ve <Kanal Adı>/videolar.",
+        );
         let hg = widgets::g_wrap(&painter, hint, font_regular(11.5), p.text_muted, inner_w, 2);
         painter.galley(pos2(x0, by + 48.0), hg, p.text_muted);
         let _ = new_root;
@@ -610,7 +687,9 @@ impl SettingsPage {
             rows.push(String::new());
         }
 
-        let hint = "Alternatifler ve Videolar sekmelerindeki \"Dene:\" çiplerinde görünür; boş bırakılanlar gizlenir. En fazla 6 kanal.";
+        let hint = i18n::tr(
+            "Alternatifler ve Videolar sekmelerindeki \"Dene:\" çiplerinde görünür; boş bırakılanlar gizlenir. En fazla 6 kanal.",
+        );
         let hint_g = widgets::g_wrap(
             ui.painter(),
             hint,
@@ -626,7 +705,12 @@ impl SettingsPage {
         let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
         let painter = ui.painter().clone();
         widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
-        Self::section_header(&painter, rect, "Dene kanalları", "hazır çipler");
+        Self::section_header(
+            &painter,
+            rect,
+            i18n::tr("Dene kanalları"),
+            i18n::tr("hazır çipler"),
+        );
 
         // Başlık sağında: "+ Kanal ekle"
         let mut add_clicked = false;
@@ -638,7 +722,7 @@ impl SettingsPage {
             add_clicked = widgets::subtle_button(
                 ui,
                 add_rect,
-                "+ Kanal ekle",
+                i18n::tr("+ Kanal ekle"),
                 "set-sample-add",
                 true,
                 true,
@@ -661,7 +745,7 @@ impl SettingsPage {
                 row,
                 PillOpts {
                     id: &format!("set-sample-{i}"),
-                    hint: "Kanal adı, @handle ya da bağlantı…",
+                    hint: i18n::tr("Kanal adı, @handle ya da bağlantı…"),
                     button: None,
                     icon: PillIcon::None,
                     loading: false,
@@ -722,9 +806,9 @@ impl SettingsPage {
             if let Some(i) = submitted {
                 let name = settings.samples.get(i).cloned().unwrap_or_default();
                 let t = if name.is_empty() {
-                    "Dene kanalları kaydedildi".to_string()
+                    i18n::tr("Dene kanalları kaydedildi").to_string()
                 } else {
-                    format!("Dene kanalı kaydedildi: {name}")
+                    tf!("Dene kanalı kaydedildi: {}", name)
                 };
                 outbox.push(AppMsg::Toast(t));
             }
@@ -758,14 +842,14 @@ impl SettingsPage {
         Self::section_header(
             &painter,
             rect,
-            "Transkript ve indirme",
-            "dil, zaman damgası, kalite",
+            i18n::tr("Transkript ve indirme"),
+            i18n::tr("dil, zaman damgası, kalite"),
         );
         let x0 = rect.left() + 22.0;
         let inner_w = width - 44.0;
 
         // Dil tercihi
-        Self::label(&painter, x0, rect.top() + 78.0, "Altyazı dili");
+        Self::label(&painter, x0, rect.top() + 78.0, i18n::tr("Altyazı dili"));
         let seg = Rect::from_min_size(pos2(x0, rect.top() + 94.0), vec2(inner_w, 38.0));
         let cur = match settings.transcript_pref {
             TranscriptPref::Auto => 0,
@@ -775,7 +859,11 @@ impl SettingsPage {
         if let Some(i) = widgets::segmented(
             ui,
             seg,
-            &["Otomatik", "Türkçe", "İngilizce"],
+            &[
+                i18n::tr("Otomatik"),
+                i18n::tr("Türkçe"),
+                i18n::tr("İngilizce"),
+            ],
             cur,
             "set-lang",
             12.5,
@@ -787,13 +875,15 @@ impl SettingsPage {
             };
             if v != settings.transcript_pref {
                 settings.transcript_pref = v;
-                self.changed(outbox, "Altyazı dili tercihi güncellendi");
+                self.changed(outbox, i18n::tr("Altyazı dili tercihi güncellendi"));
             }
         }
         let lang_hint = match settings.transcript_pref {
-            TranscriptPref::Auto => "Önce Türkçe, yoksa İngilizce, yoksa ilk bulunan altyazı.",
-            TranscriptPref::Turkish => "Türkçe altyazı; yoksa İngilizceye düşülür.",
-            TranscriptPref::English => "İngilizce altyazı; yoksa Türkçeye düşülür.",
+            TranscriptPref::Auto => {
+                i18n::tr("Önce Türkçe, yoksa İngilizce, yoksa ilk bulunan altyazı.")
+            }
+            TranscriptPref::Turkish => i18n::tr("Türkçe altyazı; yoksa İngilizceye düşülür."),
+            TranscriptPref::English => i18n::tr("İngilizce altyazı; yoksa Türkçeye düşülür."),
         };
         let hg = widgets::g_elide(
             &painter,
@@ -806,8 +896,8 @@ impl SettingsPage {
 
         // Zaman damgası anahtarı
         let ty = seg.bottom() + 34.0;
-        Self::label(&painter, x0, ty + 4.0, "Zaman damgalarını ekle");
-        let sub = "Markdown dosyasında her paragrafın başında [mm:ss] damgası olsun.";
+        Self::label(&painter, x0, ty + 4.0, i18n::tr("Zaman damgalarını ekle"));
+        let sub = i18n::tr("Markdown dosyasında her paragrafın başında [mm:ss] damgası olsun.");
         let sg = widgets::g_elide(
             &painter,
             sub,
@@ -823,16 +913,16 @@ impl SettingsPage {
             self.changed(
                 outbox,
                 if settings.timestamps {
-                    "Zaman damgaları açıldı"
+                    i18n::tr("Zaman damgaları açıldı")
                 } else {
-                    "Zaman damgaları kapatıldı"
+                    i18n::tr("Zaman damgaları kapatıldı")
                 },
             );
         }
 
         // Kalite
         let qy = ty + 58.0;
-        Self::label(&painter, x0, qy, "Video indirme kalitesi");
+        Self::label(&painter, x0, qy, i18n::tr("Video indirme kalitesi"));
         let qseg = Rect::from_min_size(pos2(x0, qy + 16.0), vec2(inner_w, 38.0));
         let qcur = match settings.download_quality {
             DownloadQuality::Q1080 => 0,
@@ -842,7 +932,7 @@ impl SettingsPage {
         if let Some(i) = widgets::segmented(
             ui,
             qseg,
-            &["1080p", "720p", "En iyi"],
+            &["1080p", "720p", i18n::tr("En iyi")],
             qcur,
             "set-quality",
             12.5,
@@ -854,7 +944,7 @@ impl SettingsPage {
             };
             if v != settings.download_quality {
                 settings.download_quality = v;
-                self.changed(outbox, &format!("İndirme kalitesi: {}", v.label()));
+                self.changed(outbox, &tf!("İndirme kalitesi: {}", v.label()));
             }
         }
     }
@@ -876,7 +966,12 @@ impl SettingsPage {
         let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
         let painter = ui.painter().clone();
         widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
-        Self::section_header(&painter, rect, "Araçlar", "yt-dlp ve ffmpeg durumu");
+        Self::section_header(
+            &painter,
+            rect,
+            i18n::tr("Araçlar"),
+            i18n::tr("yt-dlp ve ffmpeg durumu"),
+        );
         let x0 = rect.left() + 22.0;
         let tools = self.tools.as_ref();
 
@@ -904,7 +999,7 @@ impl SettingsPage {
                 painter.text(
                     pos2(pill_r.left() + 20.0, y),
                     Align2::LEFT_CENTER,
-                    "hazır",
+                    i18n::tr("hazır"),
                     font_semi(10.5),
                     p.accent_text,
                 );
@@ -918,7 +1013,7 @@ impl SettingsPage {
                 painter.text(
                     pill_r.center(),
                     Align2::CENTER_CENTER,
-                    "bulunamadı",
+                    i18n::tr("bulunamadı"),
                     font_semi(10.5),
                     p.accent_text,
                 );
@@ -943,9 +1038,9 @@ impl SettingsPage {
             rect.top() + 76.0,
             "yt-dlp",
             ytdlp_ok,
-            ytdlp_ver
-                .as_deref()
-                .unwrap_or("Kurulu değil — transkript ve indirme için gerekli"),
+            ytdlp_ver.as_deref().unwrap_or(i18n::tr(
+                "Kurulu değil — transkript ve indirme için gerekli",
+            )),
         );
         let ff_ok = tools.map(|t| t.ffmpeg).unwrap_or(false);
         row(
@@ -953,14 +1048,16 @@ impl SettingsPage {
             "ffmpeg",
             ff_ok,
             if ff_ok {
-                "Video birleştirme için hazır"
+                i18n::tr("Video birleştirme için hazır")
             } else {
-                "Kurulu değil — video birleştirme için gerekli"
+                i18n::tr("Kurulu değil — video birleştirme için gerekli")
             },
         );
 
         // Sınırlama notu
-        let note = "Not: Transkriptler özgün altyazıdan (otomatik ya da elle eklenmiş) alınır; otomatik çeviri altyazıları YouTube tarafından engellendiğinden kullanılmaz.";
+        let note = i18n::tr(
+            "Not: Transkriptler özgün altyazıdan (otomatik ya da elle eklenmiş) alınır; otomatik çeviri altyazıları YouTube tarafından engellendiğinden kullanılmaz.",
+        );
         let ng = widgets::g_wrap(
             &painter,
             note,
@@ -973,7 +1070,7 @@ impl SettingsPage {
 
         // Ayar dosyası yolu
         let sp = settings::settings_path();
-        let path_txt = format!("Ayar dosyası: {}", sp.display());
+        let path_txt = tf!("Ayar dosyası: {}", sp.display());
         let pg = widgets::g_elide(
             &painter,
             &path_txt,
@@ -988,12 +1085,20 @@ impl SettingsPage {
             pos2(rect.right() - 22.0 - 138.0, rect.bottom() - 46.0),
             vec2(138.0, 30.0),
         );
-        if widgets::subtle_button(ui, reset, "Varsayılana dön", "set-reset", false, true, 11.5) {
+        if widgets::subtle_button(
+            ui,
+            reset,
+            i18n::tr("Varsayılana dön"),
+            "set-reset",
+            false,
+            true,
+            11.5,
+        ) {
             let def = Settings::default();
             let keep_root = settings.root_dir.clone();
             *settings = def;
             settings.root_dir = keep_root;
-            self.changed(outbox, "Ayarlar varsayılana döndürüldü");
+            self.changed(outbox, i18n::tr("Ayarlar varsayılana döndürüldü"));
         }
     }
 
@@ -1035,12 +1140,13 @@ impl SettingsPage {
                 pr.text(
                     pos2(24.0, 30.0),
                     Align2::LEFT_CENTER,
-                    "Kütüphane klasörünü seç",
+                    i18n::tr("Kütüphane klasörünü seç"),
                     font_semi(16.5),
                     p.text_primary,
                 );
-                let sub =
-                    "Transkript ve videolar bu klasör altındaki kanal dizinlerine kaydedilir.";
+                let sub = i18n::tr(
+                    "Transkript ve videolar bu klasör altındaki kanal dizinlerine kaydedilir.",
+                );
                 let sg = widgets::g_elide(&pr, sub, font_regular(11.5), p.text_muted, cw - 48.0);
                 pr.galley(pos2(24.0, 42.0), sg, p.text_muted);
 
@@ -1062,7 +1168,7 @@ impl SettingsPage {
                     typed,
                     PillOpts {
                         id: "set-dir-path",
-                        hint: "Klasör yolu yaz…",
+                        hint: i18n::tr("Klasör yolu yaz…"),
                         button: None,
                         icon: PillIcon::Folder,
                         loading: false,
@@ -1073,21 +1179,31 @@ impl SettingsPage {
                 if submitted {
                     typed_go = true;
                 }
-                let go_clicked =
-                    widgets::subtle_button(ui, go_rect, "Git", "set-dir-go", true, true, 12.0);
+                let go_clicked = widgets::subtle_button(
+                    ui,
+                    go_rect,
+                    i18n::tr("Git"),
+                    "set-dir-go",
+                    true,
+                    true,
+                    12.0,
+                );
                 if go_clicked {
                     typed_go = true;
                 }
 
                 // Üst dizin + kısayollar satırı
                 let sy = 124.0;
-                let up_rect = Rect::from_min_size(pos2(24.0, sy), vec2(96.0, 30.0));
+                let up_label = i18n::tr("Üst dizin");
+                let up_w = measure_text(&pr, up_label, font_semi(11.5)).x + 46.0;
+                let up_rect = Rect::from_min_size(pos2(24.0, sy), vec2(up_w, 30.0));
                 let up_enabled = b.current.parent().is_some();
-                if widgets::subtle_button(
+                if widgets::icon_text_button(
                     ui,
                     up_rect,
-                    "↑ Üst dizin",
+                    up_label,
                     "set-dir-up",
+                    ButtonIcon::ArrowUp,
                     false,
                     up_enabled,
                     11.5,
@@ -1096,13 +1212,25 @@ impl SettingsPage {
                     nav_to = Some(par.to_path_buf());
                 }
                 let mut sx = up_rect.right() + 8.0;
-                let shortcuts: [(&str, PathBuf); 4] = [
-                    ("Ev", settings::home_dir()),
-                    ("Masaüstü", settings::home_dir().join("Masaüstü")),
-                    ("Belgeler", settings::home_dir().join("Belgeler")),
-                    ("İndirilenler", settings::home_dir().join("İndirilenler")),
+                let shortcuts: [(&str, &str, PathBuf); 4] = [
+                    ("home", i18n::tr("Ev"), settings::home_dir()),
+                    (
+                        "desktop",
+                        i18n::tr("Masaüstü"),
+                        settings::home_dir().join("Masaüstü"),
+                    ),
+                    (
+                        "documents",
+                        i18n::tr("Belgeler"),
+                        settings::home_dir().join("Belgeler"),
+                    ),
+                    (
+                        "downloads",
+                        i18n::tr("İndirilenler"),
+                        settings::home_dir().join("İndirilenler"),
+                    ),
                 ];
-                for (label, path) in shortcuts.iter() {
+                for (key, label, path) in shortcuts.iter() {
                     if !path.is_dir() {
                         continue;
                     }
@@ -1112,7 +1240,7 @@ impl SettingsPage {
                         ui,
                         r,
                         label,
-                        &format!("set-dir-sc-{label}"),
+                        &format!("set-dir-sc-{key}"),
                         false,
                         true,
                         11.5,
@@ -1165,7 +1293,7 @@ impl SettingsPage {
                             if dirs.is_empty() {
                                 let g = widgets::g_wrap_centered(
                                     &pr,
-                                    "Bu klasörde alt klasör yok",
+                                    i18n::tr("Bu klasörde alt klasör yok"),
                                     font_regular(12.0),
                                     p.text_muted,
                                     row_w - 20.0,
@@ -1234,14 +1362,21 @@ impl SettingsPage {
                     vec2(104.0, 38.0),
                 );
                 let choose = Rect::from_min_size(pos2(cw - 24.0 - 152.0, fy), vec2(152.0, 38.0));
-                if widgets::subtle_button(ui, cancel, "İptal", "set-dir-cancel", false, true, 12.5)
-                {
+                if widgets::subtle_button(
+                    ui,
+                    cancel,
+                    i18n::tr("İptal"),
+                    "set-dir-cancel",
+                    false,
+                    true,
+                    12.5,
+                ) {
                     close = true;
                 }
                 if widgets::primary_button(
                     ui,
                     choose,
-                    "Bu klasörü seç",
+                    i18n::tr("Bu klasörü seç"),
                     "set-dir-choose",
                     true,
                     12.5,
@@ -1261,7 +1396,7 @@ impl SettingsPage {
                     picked = Some(chosen);
                 }
                 // Seçili dizin vurgusu
-                let sel_txt = format!("Seçilecek dizin: {}", b.current.display());
+                let sel_txt = tf!("Seçilecek dizin: {}", b.current.display());
                 let selg = widgets::g_elide(
                     &pr,
                     &sel_txt,
@@ -1296,8 +1431,10 @@ impl SettingsPage {
             match settings::ensure_dir(&dest) {
                 Ok(()) => {
                     settings.root_dir = dest.display().to_string();
-                    self.changed(outbox, &format!("Kütüphane dizini: {}", dest.display()));
-                    outbox.push(AppMsg::Toast("Kütüphane dizini güncellendi".to_string()));
+                    self.changed(outbox, &tf!("Kütüphane dizini: {}", dest.display()));
+                    outbox.push(AppMsg::Toast(
+                        i18n::tr("Kütüphane dizini güncellendi").to_string(),
+                    ));
                 }
                 Err(e) => outbox.push(AppMsg::Toast(e)),
             }

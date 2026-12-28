@@ -9,6 +9,17 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
 
 ### Eklenenler
 
+- **İki dilli arayüz (Türkçe / English):** `Ayarlar → Dil` kartından arayüz
+  dili anında değiştirilir ve `settings.json` içinde `"lang"` olarak saklanır
+  (varsayılan `tr`). Sekmeler, düğmeler, ipuçları, boş/hata durumları, toast
+  bildirimleri ve Ayarlar dahil tüm arayüz çevrilir; İngilizcede sayı + ad
+  birleşimleri tekil/çoğul kurallıdır (`1 channel` / `16 channels`). Göreli
+  tarihler (`2 hafta önce` → `2 weeks ago`), ay adları (`7 Ara 2026` →
+  `7 Dec 2026`) ve YouTube istatistikleri (`21,5 Mn abone` → `21.5M
+  subscribers`) etkin dile çevrilir; kaydedilen transkript Markdown'ının üstveri
+  anahtarları dosya biçimi uyumluluğu için Türkçe kalır. Yeni `src/i18n.rs`
+  modülü: `tr()`, `tf!` makrosu, `count()`, `relative()`, `localize_meta()`,
+  `localize_stat()`.
 - **Panoyla metin girişi:** tüm arama ve metin alanlarında (`Alternatifler`
   araması, liste filtresi, `Videolar` ve `Kütüphane` aramaları, `Ayarlar` klasör
   yolu ve `Dene` kanalı, `Kolaj` kanal ekleme) `Ctrl+A / C / X / V` ile
@@ -17,6 +28,12 @@ proje [Semantik Sürümleme](https://semver.org/lang/tr/) kurallarını izler.
 
 ### Düzeltilenler
 
+- `Alternatiflerini bul →` ipucu, `← Geri` ve `↑ Üst dizin` düğmelerinin
+  yanında küçük boş kutu (tofu) görünüyordu: `egui`'nin gömülü yazı tipinde
+  ok glifleri yok. Metinlerden ok karakterleri çıkarıldı; oklar artık fonta
+  bağlı olmadan `paint_arrow_left/right/up` ile vektör olarak çiziliyor ve
+  ikonlu düğmeler `widgets::icon_text_button` + `ButtonIcon` üzerinden
+  kuruluyor.
 - `Kanalı YouTube'da aç` düğmesinin etiketi düğme sınırını aşıp `Üye ol`
   düğmesinin üzerine biniyordu; iki düğme artık tam genişlikte alt alta
   duruyor ve uzun etiketler üç noktayla kısalıyor.

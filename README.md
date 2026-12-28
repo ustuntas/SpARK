@@ -14,7 +14,8 @@ videosunu** transkriptleriyle birleşen modern bir **bento kolajında**
 izleyebilirsiniz. Rust + `egui`/`eframe` ile yazılmıştır; tüm arayüz elle çizilir
 (özel başlık çubuğu, kenar tutamaçları, degrade vurgular, yükleme iskeleti,
 toast bildirimleri, kart-yerel modal katmanı, açık/koyu tema ve seçilebilir
-vurgu paletleri).
+vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarlar →
+**Dil** kartından değiştirilir.
 
 > **API anahtarı gerekmez.** Veriler YouTube'un herkese açık sayfalarından canlı
 > olarak okunur: kanal sayfası (`ytInitialData`), kanal RSS akışı, ilgili
@@ -24,11 +25,17 @@ vurgu paletleri).
 
 ## Ekran görüntüleri
 
-| Karşılama ekranı | Alternatif kanallar |
+| Karşılama ekranı (Türkçe) | Alternatif kanallar (Türkçe) |
 |---|---|
 | ![Karşılama ekranı](docs/screenshots/welcome.png) | ![Alternatif kanallar](docs/screenshots/alternatives.png) |
 
+| Karşılama ekranı (English) | Ayarlar → Dil (English) |
+|---|---|
+| ![Welcome](docs/screenshots/welcome_en.png) | ![Settings](docs/screenshots/settings_en.png) |
+
 > Görüntüler uygulamanın kendi arayüzünden alınmıştır (koyu tema, `spark` paleti).
+> Arayüz hem Türkçe hem İngilizce kullanılabilir; dil seçimi Ayarlar → **Dil**
+> kartındadır ve `settings.json` içinde `"lang"` olarak saklanır.
 
 ## Sekmeler ve özellikler
 
@@ -55,11 +62,13 @@ başlık çubuğunda küçük bir **v2** rozeti bulunur. Boş sekmelerdeki **“
   tarayıcı açılmaz; o kanal yeni kaynak olur ve **kendi alternatifleri** aranır
   (`followup_query`: önce `@handle`, yoksa kanal bağlantısı). Kaynak panelindeki
   `Kanalı YouTube'da aç` düğmesi kanalı tarayıcıda açar. Üst şeritteki
-  **← Geri** düğmesi, gezinme geçmişindeki bir önceki sonuca (filtre ve sıralama
-  dahil) anında döner; elle yapılan yeni bir arama geçmişi sıfırlar.
+  **Geri** düğmesi (ok simgesi fonta bağımlı olmadan çizilir), gezinme
+  geçmişindeki bir önceki sonuca (filtre ve sıralama dahil) anında döner; elle
+  yapılan yeni bir arama geçmişi sıfırlar.
 - **Kart düzeni** — alternatif kartında açıklama, 56 px'lik logonun 8 px
   altından başlar (çakışma olmaz) ve 2 satırla sınırlıdır; hover'da alt
-  rozetler çekilip yerine `Alternatiflerini bul →` ipucu gelir.
+  rozetler çekilip yerine çizilen sağ ok simgesiyle `Alternatiflerini bul`
+  ipucu gelir.
 - **Yükleme deneyimi** — sonuç düzeniyle birebir aynı iskelet ve aşama metniyle
   nabız atan placeholder'lar; hata durumunda **Tekrar dene** akışı.
 - **Üyelik** — kaynak kanal panelinin altındaki `Kanalı YouTube'da aç`
@@ -167,9 +176,16 @@ hâlinde gösterir; transkriptler kolajın parçasıdır.
 
 ### 5. Ayarlar
 
-İki kolonlu düzen: solda **Görünüm**, **Kütüphane** ve **Dene kanalları**,
-sağda **Transkript ve indirme** ile **Araçlar**.
+İki kolonlu düzen: solda **Dil**, **Görünüm**, **Kütüphane** ve **Dene
+kanalları**, sağda **Transkript ve indirme** ile **Araçlar**.
 
+- **Dil** — arayüz dili (`Türkçe` / `English`). Seçim anında tüm arayüz yeniden
+  çizilir, `settings.json`'a `"lang"` olarak yazılır ve toast ile bildirilir.
+  Sekmeler, düğmeler, ipuçları, boş/hata durumları, göreli tarihler
+  (`2 hafta önce` → `2 weeks ago`), ay adları ve YouTube istatistikleri
+  (`21,5 Mn abone` → `21.5M subscribers`) çevrilir; kaydedilen transkript
+  Markdown'ının üstveri anahtarları dosya biçimi uyumluluğu için Türkçe kalır,
+  görüntülenirken çevrilir.
 - **Görünüm** — `Koyu / Açık` tema segmenti ve **8 vurgu paleti** ızgarası.
   Her hücrede degrade şerit, üç renk noktası, palet adı ve kısa açıklama
   bulunur; seçili hücre vurgu çerçevesi ve onay işaretiyle işaretlenir.
@@ -177,9 +193,9 @@ sağda **Transkript ve indirme** ile **Araçlar**.
 - **Kütüphane** — geçerli ana dizin yolu, `Klasör seç…` (klasör seçici modalı),
   `Dizini aç`, istatistikler (`N kanal · N transkript · N video · boyut`) ve
   dizin yapısını özetleyen açıklama. Klasör seçici modalında:
-  yol girdisi (`Git`), `↑ Üst dizin`, `Ev / Masaüstü / Belgeler / İndirilenler`
-  kısayolları, alt klasör listesi ve `İptal` / `Bu klasörü seç` düğmeleri
-  vardır. Yazılan yolda bulunmayan bir klasör adı girilirse seçim anında
+  yol girdisi (`Git`), `Üst dizin` (çizilen yukarı ok simgesiyle),
+  `Ev / Masaüstü / Belgeler / İndirilenler` kısayolları, alt klasör listesi ve
+  `İptal` / `Bu klasörü seç` düğmeleri vardır. Yazılan yolda bulunmayan bir klasör adı girilirse seçim anında
   oluşturulur (ebeveyni varsa).
 - **Dene kanalları** — boş sekmelerdeki “Dene:” çiplerini besleyen liste.
   En az 3, en çok 6 satır; her satır bir hap girdidir (`Kanal adı, @handle ya
@@ -263,7 +279,7 @@ cargo build --release
 cargo build --offline          # debug: ~1–5 sn artımlı derleme
 
 # Testler:
-cargo test                     # 19 test
+cargo test                     # 21 test
 ```
 
 Çalıştırma:
@@ -453,6 +469,7 @@ kaydedilir. Örnek:
   "root_dir": "/home/kullanici/SpARK-Kütüphanesi",
   "theme": "dark",
   "palette": "spark",
+  "lang": "tr",
   "transcript_pref": "auto",
   "timestamps": true,
   "download_quality": "1080",
@@ -465,6 +482,7 @@ kaydedilir. Örnek:
 | `root_dir` | mutlak yol veya `~` ile başlayan yol | `$HOME/SpARK-Kütüphanesi` |
 | `theme` | `"dark"`, `"light"` | `"dark"` |
 | `palette` | `PALETTES` kimlikleri (aşağıya bakın) | `"spark"` |
+| `lang` | `"tr"`, `"en"` (arayüz dili) | `"tr"` |
 | `transcript_pref` | `"auto"`, `"tr"`, `"en"` | `"auto"` |
 | `timestamps` | `true` / `false` | `true` |
 | `download_quality` | `"1080"`, `"720"`, `"best"` | `"1080"` |
@@ -552,9 +570,12 @@ src/
 │                   modal (backdrop+body Area, TSTransform ile kart-yerel gövde),
 │                   g_wrap*/elide, flow_place, draw_flow_chips, PillIcon/PillOpts,
 │                   AppMsg (OpenUrl, Toast, ApplyTheme, SaveSettings,
-│                   ToggleSubscription, AddSubscription), sub_button,
+│                   ToggleSubscription, AddSubscription), birleşik buton sistemi
+│                   (button_core, ButtonKind, ButtonIcon, icon_text_button,
+│                   link_button, chip_button, sub_button, segmented),
 │                   ikon çizimleri (paint_spark, paint_video_icon, paint_collage_icon,
-│                   paint_book_icon, paint_gear_icon, paint_check…)
+│                   paint_book_icon, paint_gear_icon, paint_check, paint_arrow_left/
+│                   right/up — font glifine bağlı olmayan ok simgeleri…)
 ├── theme.rs        Renk paleti (Palette, PALETTES, pal(), WHITE), koyu/açık kip,
 │                   set_theme/apply_visuals, font kurulumu (Open Sans), çizim
 │                   yardımcıları (paint_background, paint_glow, gradient_pill,
@@ -572,6 +593,9 @@ src/
 │                   save_transcript (Türkçe Markdown + dizin güncelleme),
 │                   scan_library, library_stats, read_transcript, open_path,
 │                   reveal_in_file_manager, human_bytes
+├── i18n.rs         Arayüz dili: Lang {Tr, En}, set_lang/lang/is_en, tr() çeviri
+│                   tablosu (~300 çift), tf! makrosu ({} doldurma), count()
+│                   (İngilizce tekil/çoğul), relative/localize_meta/localize_stat
 ├── videos.rs       Video/transkript/indirme katmanı: fetch_channel_videos,
 │                   fetch_more_videos (continuation), fetch_video_meta, fetch_transcript
 │                   (yt-dlp --list-subs / --write-subs / --write-auto-subs, json3/vtt),
@@ -656,6 +680,12 @@ src/
 - `eframe`/`egui` 0.38, `App::ui(&mut self, ui, frame)`; tüm çizim özel
   `Painter` çağrılarıyla yapılır, etkileşimler `ui.interact` / `Sense::click()`
   ve `allocate_exact_size` dönüş dikdörtgenleriyle yönetilir.
+- **Dil (i18n):** kaynak metinler Türkçe yazılır; arayüz `i18n::tr("…")` ile
+  etkin dile çevirir, biçimli metinler `tf!("… {} …", arg)` makrosuyla,
+  sayı+ad birleşimleri `i18n::count(n, "kanal", "channel", "channels")` ile
+  kurulur. Etkin dil `i18n::set_lang` (global `RwLock<Lang>`) ile değişir;
+  `App::new` ve `AppMsg::ApplyTheme` ayarlardan yükler. Karşılığı olmayan
+  anahtar Türkçe kalır.
 - **Modal katmanı:** `widgets::modal(ctx, id, full, card, body)` bir backdrop
   `Area` (tam ekran, tıklamayı yutan koyu örtü) ve bir body `Area` açar.
   Body içindeki `Ui` karta göre `(0,0)`–`card.size()` yerel koordinatlarla
@@ -711,8 +741,13 @@ src/
   İnternet bağlantısı ve `curl` gerekir. İstekler zaman aşımına (25 sn) tabidir.
 - **Yalnızca X11 + OpenGL (`glow`)** hedeflenir; Wayland oturumlarında çalışmaz.
   Pencere çerçevesi uygulama tarafından çizilir (frameless).
-- **Arayüz dili Türkçedir**; `Accept-Language: tr-TR` nedeniyle YouTube'un
-  döndürdüğü sayılar Türkçe biçimlidir (“21,5 Mn abone”).
+- **Arayüz dili Türkçe ve İngilizce** destekler (Ayarlar → Dil). YouTube
+  istekleri `Accept-Language: tr-TR` ile yapıldığından kanal/veri metinleri
+  Türkçe biçimli gelir; abone/video/görüntülenme istatistikleri İngilizcede
+  `i18n::localize_stat` ile çevrilir (“21,5 Mn abone” → “21.5M subscribers”).
+  Komut satırı (`--probe`, `--videos`, `--transcript`) çıktıları ve kaydedilen
+  transkript Markdown'ının üstveri anahtarları (`**Yayın:**`, `**Altyazı
+  dili:**` …) Türkçe kalır; kayıt görüntülenirken değerler çevrilir.
 - **Bridge/çeviri sözlüğü sınırlıdır** — çeviri eşleşmesi yalnızca `text.rs`
   içindeki sabit çeviri çiftleriyle (yaygın teknik konu terimleri) sınırlıdır.
 - Global kısayol kaydı yoktur; kısayollar yalnızca pencere odaktayken çalışır.
@@ -740,7 +775,7 @@ src/
 
 - Hızlı derleme: `cargo build --offline` (önbellekteki crates ile ~1–5 sn
   artımlı). Uyarısız derleme hedeflenir: 0 uyarı, 0 hata.
-- Testler: `cargo test` (19 test — `date::roundtrip_dates`,
+- Testler: `cargo test` (21 test — `date::roundtrip_dates`,
   `date::durations`, `videos::views_parsing`, `videos::sub_listing`,
   `videos::json3_parsing`, `library::names`, `settings::defaults_include_samples`,
   `settings::samples_parsing`, `subscriptions::add_remove_contains`,
@@ -752,7 +787,9 @@ src/
   `youtube::tests::followup_query_prefers_handle`,
   `youtube::tests::followup_query_adds_at_sign_to_bare_handle`,
   `youtube::tests::followup_query_falls_back_to_channel_url`,
-  `youtube::tests::followup_query_falls_back_to_title_then_none`).
+  `youtube::tests::followup_query_falls_back_to_title_then_none`,
+  `i18n::tests::translates_and_falls_back`,
+  `i18n::tests::format_macro_and_plural`).
 - Kalite kapıları: `cargo fmt --all -- --check`, `cargo clippy --all-targets`,
   `cargo build --locked`, `cargo test --locked` — her değişiklikte yerelde
   çalıştırılır.
@@ -761,7 +798,7 @@ src/
   üretir ve paketler GitHub Release'e eklenir. `scripts/install.sh` release'ten
   kurar, `scripts/publish-github.sh` depoyu yayımlar
   (bkz. [docs/PUBLISHING.md](docs/PUBLISHING.md)).
-- Bağımlılıklar: `eframe 0.38` (`glow`, `x11`, `default_fonts`), `egui 0.38`,
+- Bağımlılıklar: `eframe 0.38` (`glow`, `x11`, `default_fonts`, `clipboard`), `egui 0.38`,
   `serde_json 1`, `quick-xml 0.41`, `image 0.25` (`png`, `jpeg`),
   `fuzzy-matcher 0.3`. Yeni crate eklenmedi; TLS ve harici araçlar için
   `curl`/`yt-dlp`/`ffmpeg` alt süreçleri kullanılır.

@@ -7,6 +7,18 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const MONTHS_TR: [&str; 12] = [
     "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara",
 ];
+const MONTHS_EN: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
+/// Etkin arayüz diline göre ay kısaltmaları.
+fn months() -> &'static [&'static str; 12] {
+    if crate::i18n::is_en() {
+        &MONTHS_EN
+    } else {
+        &MONTHS_TR
+    }
+}
 
 /// Şu anki UNIX zamanı (saniye).
 pub fn unix_now() -> i64 {
@@ -130,7 +142,7 @@ pub fn format_date_tr(ts: i64) -> String {
     let local = ts + local_offset_secs();
     let days = local.div_euclid(86_400);
     let (y, m, d) = civil_from_days(days);
-    format!("{} {} {}", d, MONTHS_TR[(m - 1) as usize], y)
+    format!("{} {} {}", d, months()[(m - 1) as usize], y)
 }
 
 /// UNIX zamanını "7 Ara 2026 16:45" biçiminde (yerel saat) döndürür.
@@ -142,7 +154,7 @@ pub fn format_datetime_tr(ts: i64) -> String {
     format!(
         "{} {} {} {:02}:{:02}",
         d,
-        MONTHS_TR[(m - 1) as usize],
+        months()[(m - 1) as usize],
         y,
         rem / 3600,
         (rem % 3600) / 60

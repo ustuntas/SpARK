@@ -12,7 +12,9 @@ use std::time::Instant;
 use serde_json::Value;
 
 use crate::http;
+use crate::i18n;
 use crate::text::{self, tokenize, tokens_set};
+use crate::tf;
 
 // ---------------------------------------------------------------------------
 // Veri modelleri
@@ -117,18 +119,18 @@ pub fn find_alternatives(
         timings.push(format!("{name}={}ms", started.elapsed().as_millis()));
     };
 
-    progress("Kanal bilgileri alınıyor…");
+    progress(i18n::tr("Kanal bilgileri alınıyor…"));
     let source = resolve_channel(input)?;
     mark("kaynak", &mut timings);
 
     // 2) RSS: son videolar (konu kelimeleri ve taranacak videolar için).
-    progress("Son videolar taranıyor…");
+    progress(i18n::tr("Son videolar taranıyor…"));
     let entries = fetch_feed(&source.id).unwrap_or_default();
     mark("rss", &mut timings);
     let titles: Vec<String> = entries.iter().map(|e| e.title.clone()).collect();
 
     // 3) Konu modeli ve arama sorguları (son video başlıklarından beslenir).
-    progress("İçerik konuları çıkarılıyor…");
+    progress(i18n::tr("İçerik konuları çıkarılıyor…"));
     let topics = build_topics(&source, &titles);
     let queries = topics.queries.clone();
 
@@ -142,7 +144,7 @@ pub fn find_alternatives(
     top_videos.truncate(4);
     let scanned_video = top_videos.first().map(|(v, _)| v.clone());
 
-    progress("İlgili videolar ve benzer kanallar taranıyor…");
+    progress(i18n::tr("İlgili videolar ve benzer kanallar taranıyor…"));
     let (related_map, search_results) = std::thread::scope(|scope| {
         let watch_handle = scope.spawn(|| collect_related_channels(&top_videos));
         let search_handle =
@@ -178,7 +180,7 @@ pub fn find_alternatives(
     related_only.truncate(24);
 
     if !related_only.is_empty() {
-        progress("İlgili videolarda görülen kanallar inceleniyor…");
+        progress(i18n::tr("İlgili videolarda görülen kanallar inceleniyor…"));
         let ids: Vec<String> = related_only.iter().map(|(id, _)| id.clone()).collect();
         let fetched = parallel_map(&ids, 12, |id| {
             fetch_channel_page(&format!("https://www.youtube.com/channel/{id}"))
@@ -193,7 +195,7 @@ pub fn find_alternatives(
     mark("ilgili_zenginlestirme", &mut timings);
 
     // 7) Puanlama ve filtreleme.
-    progress("Adaylar puanlanıyor…");
+    progress(i18n::tr("Adaylar puanlanıyor…"));
     let all: Vec<Alternative> = by_id
         .iter()
         .filter(|(_, c)| !is_same_channel_name(&c.title, &source_title_tokens))
@@ -256,7 +258,7 @@ pub fn find_alternatives(
         .map(|a| a.channel.id.clone())
         .collect();
     if !needs_full.is_empty() {
-        progress("Kanal profilleri tamamlanıyor…");
+        progress(i18n::tr("Kanal profilleri tamamlanıyor…"));
         let fetched = parallel_map(&needs_full, 8, |id| {
             fetch_channel_page(&format!("https://www.youtube.com/channel/{id}"))
         });
@@ -317,16 +319,16 @@ fn truncate_chars(s: &str, max: usize) -> String {
 pub fn resolve_channel(input: &str) -> Result<ChannelInfo, String> {
     let raw = input.trim();
     if raw.is_empty() {
-        return Err("Bir kanal adı, @handle veya YouTube kanal bağlantısı girin.".into());
+        return Err(i18n::tr("Bir kanal adı, @handle veya YouTube kanal bağlantısı girin.").into());
     }
     let lower = raw.to_lowercase();
 
     if lower.contains("youtube.com") || lower.contains("youtu.be") {
         if lower.contains("/watch") || lower.contains("youtu.be/") || lower.contains("/shorts/") {
-            return Err(
-                "Bu bir video bağlantısına benziyor. Lütfen kanal bağlantısı, @handle veya kanal adı girin."
-                    .into(),
-            );
+            return Err(i18n::tr(
+                "Bu bir video bağlantısına benziyor. Lütfen kanal bağlantısı, @handle veya kanal adı girin.",
+            )
+            .into());
         }
         let url = normalize_channel_url(raw)?;
         return fetch_channel_page(&url);
@@ -350,7 +352,7 @@ pub fn resolve_channel(input: &str) -> Result<ChannelInfo, String> {
         .find(|c| c.title.to_lowercase() == lower)
         .or_else(|| results.first())
         .cloned()
-        .ok_or_else(|| format!("“{raw}” ile eşleşen bir kanal bulunamadı."))?;
+        .ok_or_else(|| tf!("“{}” ile eşleşen bir kanal bulunamadı.", raw))?;
 
     let page_url = format!("https://www.youtube.com/channel/{}", best.id);
     match fetch_channel_page(&page_url) {
@@ -389,14 +391,17 @@ fn normalize_channel_url(raw: &str) -> Result<String, String> {
             return Ok(format!("{base}/{seg}"));
         }
     }
-    Err("Bağlantıdan kanal adresi çıkarılamadı. Örn: https://www.youtube.com/@handle".into())
+    Err(
+        i18n::tr("Bağlantıdan kanal adresi çıkarılamadı. Örn: https://www.youtube.com/@handle")
+            .into(),
+    )
 }
 
 /// Kanal sayfasını indirip ayrıştırır.
 pub fn fetch_channel_page(url: &str) -> Result<ChannelInfo, String> {
     let html = http::get_text(url)?;
     parse_channel_page(&html).ok_or_else(|| {
-        "Kanal sayfası ayrıştırılamadı. Bağlantıyı ya da adı kontrol edin.".to_string()
+        i18n::tr("Kanal sayfası ayrıştırılamadı. Bağlantıyı ya da adı kontrol edin.").to_string()
     })
 }
 
@@ -504,8 +509,8 @@ pub fn search_channels(query: &str) -> Result<Vec<ChannelInfo>, String> {
     let encoded = url_encode(query);
     let url = format!("https://www.youtube.com/results?search_query={encoded}&sp=EgIQAg%3D%3D");
     let html = http::get_text(&url)?;
-    let data =
-        extract_initial_data(&html).ok_or_else(|| "Arama sayfası ayrıştırılamadı.".to_string())?;
+    let data = extract_initial_data(&html)
+        .ok_or_else(|| i18n::tr("Arama sayfası ayrıştırılamadı.").to_string())?;
 
     let mut renderers = Vec::new();
     find_all(&data, "channelRenderer", &mut renderers);

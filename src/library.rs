@@ -17,8 +17,10 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use crate::date;
+use crate::i18n;
 use crate::settings::Settings;
 use crate::text;
+use crate::tf;
 use crate::videos::{Transcript, VideoItem};
 use crate::youtube::ChannelInfo;
 
@@ -96,16 +98,17 @@ pub fn transcript_url(video_id: &str) -> String {
 
 /// İnsan okunur yayın tarihi ("7 Ara 2026" ya da "≈ 22 Ara 2026 · 2 hafta önce").
 pub fn published_label(v: &VideoItem) -> String {
+    let rel = i18n::relative(&v.published_text);
     match (v.published, v.exact_date) {
         (Some(ts), true) => date::format_date_tr(ts),
         (Some(ts), false) => {
             if v.published_text.is_empty() {
                 format!("≈ {}", date::format_date_tr(ts))
             } else {
-                format!("≈ {} · {}", date::format_date_tr(ts), v.published_text)
+                format!("≈ {} · {}", date::format_date_tr(ts), rel)
             }
         }
-        (None, _) => v.published_text.clone(),
+        (None, _) => rel,
     }
 }
 
@@ -284,10 +287,10 @@ pub fn load_index(root: &Path, channel_title: &str) -> Option<ChannelIndex> {
 /// Kanal dizinini diske yazar.
 pub fn save_index(root: &Path, idx: &ChannelIndex) -> Result<(), String> {
     let dir = channel_dir(root, &idx.channel_title);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Kanal dizini oluşturulamadı: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tf!("Kanal dizini oluşturulamadı: {}", e))?;
     let path = dir.join("kitaplik.json");
     let text = serde_json::to_string_pretty(&idx.to_json()).map_err(|e| e.to_string())?;
-    std::fs::write(&path, text).map_err(|e| format!("Kitaplık dizini yazılamadı: {e}"))
+    std::fs::write(&path, text).map_err(|e| tf!("Kitaplık dizini yazılamadı: {}", e))
 }
 
 fn merge_channel(idx: &mut ChannelIndex, channel: &ChannelInfo, topics: &[String]) {
@@ -420,7 +423,7 @@ pub fn save_transcript(
         channel.title.clone()
     };
     let dir = transcripts_dir(&root, &chan_title);
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Transkript dizini oluşturulamadı: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| tf!("Transkript dizini oluşturulamadı: {}", e))?;
 
     let base_ts = video.published.unwrap_or_else(date::unix_now);
     let ymd = date::ymd_local(base_ts);
@@ -490,7 +493,7 @@ pub fn save_transcript(
         md.push('\n');
     }
 
-    std::fs::write(&path, md).map_err(|e| format!("Transkript dosyası yazılamadı: {e}"))?;
+    std::fs::write(&path, md).map_err(|e| tf!("Transkript dosyası yazılamadı: {}", e))?;
 
     // Dizini güncelle (kanal bilgisi + video + transkript kaydı).
     let mut idx = load_index(&root, &chan_title).unwrap_or_default();
@@ -655,7 +658,7 @@ pub fn library_stats(root: &Path) -> LibraryStats {
 /// Transkript Markdown dosyasını okur.
 pub fn read_transcript(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path)
-        .map_err(|e| format!("Transkript dosyası okunamadı ({}): {e}", path.display()))
+        .map_err(|e| tf!("Transkript dosyası okunamadı ({}): {}", path.display(), e))
 }
 
 /// Yolu sistemin dosya yöneticisinde açar (klasörü açar).

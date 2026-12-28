@@ -13,11 +13,13 @@ use eframe::egui::{
 };
 
 use crate::date;
+use crate::i18n;
 use crate::images::ImageLoader;
 use crate::library;
 use crate::settings::Settings;
 use crate::subscriptions::{self, Subscription};
 use crate::text;
+use crate::tf;
 use crate::theme::*;
 use crate::videos::{self, ChannelVideos, VideoItem};
 use crate::widgets::{self, AppMsg, PillIcon, PillOpts};
@@ -171,7 +173,7 @@ impl VideosPage {
             return;
         }
         self.phase = VideosPhase::Loading {
-            stage: "Kanal aranıyor…".to_string(),
+            stage: i18n::tr("Kanal aranıyor…").to_string(),
             started: Instant::now(),
         };
         self.modal = None;
@@ -195,7 +197,7 @@ impl VideosPage {
                 ctx2.request_repaint();
             };
             let res = youtube::resolve_channel(&query).and_then(|ch| {
-                progress(&format!("{} bulundu · videolar getiriliyor…", ch.title));
+                progress(&tf!("{} bulundu · videolar getiriliyor…", ch.title));
                 videos::fetch_channel_videos(&ch, &progress)
             });
             if let Ok(cv) = &res {
@@ -246,7 +248,7 @@ impl VideosPage {
     ) {
         if self.job.is_some() {
             outbox.push(AppMsg::Toast(
-                "Zaten bir işlem sürüyor, lütfen bekleyin".into(),
+                i18n::tr("Zaten bir işlem sürüyor, lütfen bekleyin").into(),
             ));
             return;
         }
@@ -261,7 +263,7 @@ impl VideosPage {
         self.job = Some(JobState {
             kind: JobKind::Transcript,
             video_id: video.id.clone(),
-            stage: "Transkript hazırlanıyor…".to_string(),
+            stage: i18n::tr("Transkript hazırlanıyor…").to_string(),
             started: Instant::now(),
         });
         self.modal = None;
@@ -278,14 +280,14 @@ impl VideosPage {
                 .and_then(|tr| {
                     let path = library::save_transcript(&channel, &video, &topics, &tr, &settings)?;
                     let md = std::fs::read_to_string(&path).unwrap_or_default();
-                    let meta = format!(
+                    let meta = tf!(
                         "{} · {} ({})",
                         channel.title,
                         tr.lang_label,
                         if tr.auto {
-                            "otomatik altyazı"
+                            i18n::tr("otomatik altyazı")
                         } else {
-                            "elle eklenmiş altyazı"
+                            i18n::tr("elle eklenmiş altyazı")
                         }
                     );
                     Ok(JobOutcome::Transcript { path, md, meta })
@@ -310,7 +312,7 @@ impl VideosPage {
     ) {
         if self.job.is_some() {
             outbox.push(AppMsg::Toast(
-                "Zaten bir işlem sürüyor, lütfen bekleyin".into(),
+                i18n::tr("Zaten bir işlem sürüyor, lütfen bekleyin").into(),
             ));
             return;
         }
@@ -324,7 +326,7 @@ impl VideosPage {
         self.job = Some(JobState {
             kind: JobKind::Download,
             video_id: video.id.clone(),
-            stage: "Video indiriliyor…".to_string(),
+            stage: i18n::tr("Video indiriliyor…").to_string(),
             started: Instant::now(),
         });
         let (tx, rx) = mpsc::channel::<JobMsg>();
@@ -372,8 +374,8 @@ impl VideosPage {
             .unwrap_or_default();
         match library::read_transcript(&path) {
             Ok(md) => {
-                let lang = md_meta(&md, "Altyazı dili").unwrap_or_default();
-                let published = md_meta(&md, "Yayın").unwrap_or_default();
+                let lang = i18n::localize_meta(&md_meta(&md, "Altyazı dili").unwrap_or_default());
+                let published = i18n::localize_meta(&md_meta(&md, "Yayın").unwrap_or_default());
                 let mut parts: Vec<String> = vec![channel_title];
                 if !published.is_empty() {
                     parts.push(published);
@@ -392,7 +394,7 @@ impl VideosPage {
             Err(e) => {
                 self.modal_guard = true;
                 self.modal = Some(Modal::Message {
-                    title: "Transkript açılamadı".into(),
+                    title: i18n::tr("Transkript açılamadı").into(),
                     message: e,
                 });
             }
@@ -420,7 +422,10 @@ impl VideosPage {
                     }
                     Err(TryRecvError::Empty) => break,
                     Err(TryRecvError::Disconnected) => {
-                        chan_done = Some(Err("Kanal isteği beklenmedik şekilde kapandı.".into()));
+                        chan_done = Some(Err(i18n::tr(
+                            "Kanal isteği beklenmedik şekilde kapandı.",
+                        )
+                        .into()));
                         break;
                     }
                 }
@@ -473,7 +478,7 @@ impl VideosPage {
                 Ok(res) => more_done = Some(res),
                 Err(TryRecvError::Empty) => {}
                 Err(TryRecvError::Disconnected) => {
-                    more_done = Some(Err("Devam sayfası isteği kapandı.".into()));
+                    more_done = Some(Err(i18n::tr("Devam sayfası isteği kapandı.").into()));
                 }
             }
         }
@@ -494,9 +499,9 @@ impl VideosPage {
                         let root = settings.root_path();
                         let _ = library::upsert_channel_index(&root, &ch, &self.videos, &topics);
                     }
-                    outbox.push(AppMsg::Toast(format!("{added} video daha yüklendi")));
+                    outbox.push(AppMsg::Toast(tf!("{} video daha yüklendi", added)));
                 }
-                Err(e) => outbox.push(AppMsg::Toast(format!(
+                Err(e) => outbox.push(AppMsg::Toast(tf!(
                     "Daha fazla video alınamadı: {}",
                     short(&e, 70)
                 ))),
@@ -531,7 +536,9 @@ impl VideosPage {
                                 .unwrap_or(JobKind::Transcript),
                             video_id: String::new(),
                             title: String::new(),
-                            result: Err("Arka plan işi beklenmedik şekilde kapandı.".into()),
+                            result: Err(
+                                i18n::tr("Arka plan işi beklenmedik şekilde kapandı.").into()
+                            ),
                         }));
                         break;
                     }
@@ -556,7 +563,7 @@ impl VideosPage {
                         .and_then(|n| n.to_str())
                         .unwrap_or("transkript.md")
                         .to_string();
-                    outbox.push(AppMsg::Toast(format!("Transkript kaydedildi: {name}")));
+                    outbox.push(AppMsg::Toast(tf!("Transkript kaydedildi: {}", name)));
                 }
                 Ok(JobOutcome::Downloaded { path }) => {
                     self.saved_vid.insert(done.video_id.clone(), path.clone());
@@ -565,15 +572,12 @@ impl VideosPage {
                         .and_then(|n| n.to_str())
                         .unwrap_or("video")
                         .to_string();
-                    outbox.push(AppMsg::Toast(format!(
-                        "Video indirildi: {}",
-                        short(&name, 60)
-                    )));
+                    outbox.push(AppMsg::Toast(tf!("Video indirildi: {}", short(&name, 60))));
                 }
                 Err(e) => {
                     let title = match done.kind {
-                        JobKind::Transcript => "Transkript alınamadı",
-                        JobKind::Download => "Video indirilemedi",
+                        JobKind::Transcript => i18n::tr("Transkript alınamadı"),
+                        JobKind::Download => i18n::tr("Video indirilemedi"),
                     };
                     self.modal_guard = true;
                     self.modal = Some(Modal::Message {
@@ -615,8 +619,8 @@ impl VideosPage {
             &mut self.input,
             PillOpts {
                 id: "vid-input",
-                hint: "Kanal adı, @handle ya da kanal bağlantısı…",
-                button: Some("Videoları getir"),
+                hint: i18n::tr("Kanal adı, @handle ya da kanal bağlantısı…"),
+                button: Some(i18n::tr("Videoları getir")),
                 icon: PillIcon::Search,
                 loading,
                 font_size: 14.0,
@@ -626,7 +630,9 @@ impl VideosPage {
         self.focus_input = false;
         if submitted && !loading {
             if self.input.trim().is_empty() {
-                outbox.push(AppMsg::Toast("Bir kanal adı ya da bağlantı yazın".into()));
+                outbox.push(AppMsg::Toast(
+                    i18n::tr("Bir kanal adı ya da bağlantı yazın").into(),
+                ));
                 self.focus_input = true;
             } else {
                 self.start_fetch(&ctx, settings);
@@ -635,7 +641,12 @@ impl VideosPage {
 
         // Sağ üst: aktif kanal özeti
         if let (VideosPhase::Ready, Some(ch)) = (&self.phase, &self.channel) {
-            let right_txt = format!("{} · {} · {}", ch.title, ch.subs_text, ch.videos_text);
+            let right_txt = format!(
+                "{} · {} · {}",
+                ch.title,
+                i18n::localize_stat(&ch.subs_text),
+                i18n::localize_stat(&ch.videos_text)
+            );
             let g = widgets::g_elide(
                 &painter,
                 &right_txt,
@@ -693,7 +704,7 @@ impl VideosPage {
         // Başlık
         let tg = widgets::g_wrap_centered(
             &painter,
-            "Kanalın videolarını keşfet",
+            i18n::tr("Kanalın videolarını keşfet"),
             font_xbold(27.0),
             p.text_primary,
             content_w,
@@ -706,7 +717,9 @@ impl VideosPage {
         y += 4.0 + 16.0;
 
         // Alt açıklama
-        let sub = "Bir kanal adı ya da @handle yazın; videoları 1, 7, 30 ve 90 günlük pencerelerde listeleyin, seçtiğiniz videonun transkriptini Türkçe Markdown dosyası olarak kütüphanenize kaydedin.";
+        let sub = i18n::tr(
+            "Bir kanal adı ya da @handle yazın; videoları 1, 7, 30 ve 90 günlük pencerelerde listeleyin, seçtiğiniz videonun transkriptini Türkçe Markdown dosyası olarak kütüphanenize kaydedin.",
+        );
         let sg = widgets::g_wrap_centered(
             &painter,
             sub,
@@ -727,7 +740,7 @@ impl VideosPage {
             .collect();
         if !samples.is_empty() {
             let chip_font = font_semi(12.5);
-            let label = "Dene:";
+            let label = i18n::tr("Dene:");
             let lw = measure_text(&painter, label, font_regular(12.5)).x;
             let chip_h = 34.0;
             let widths: Vec<f32> = samples
@@ -762,20 +775,20 @@ impl VideosPage {
         let cards = [
             (
                 "01",
-                "Günlük filtreler",
-                "1 / 7 / 30 / 90 gün ve tümü",
+                i18n::tr("Günlük filtreler"),
+                i18n::tr("1 / 7 / 30 / 90 gün ve tümü"),
                 p.accent,
             ),
             (
                 "02",
-                "Transkript kaydı",
-                "Türkçe Markdown dosyası",
+                i18n::tr("Transkript kaydı"),
+                i18n::tr("Türkçe Markdown dosyası"),
                 p.accent_2,
             ),
             (
                 "03",
-                "Kütüphanede ara",
-                "Başlık, konu ve tarihe göre",
+                i18n::tr("Kütüphanede ara"),
+                i18n::tr("Başlık, konu ve tarihe göre"),
                 p.accent_purple,
             ),
         ];
@@ -812,7 +825,7 @@ impl VideosPage {
 
         // Kütüphane dizini bilgisi
         let root = settings.root_dir.clone();
-        let info = format!("Kütüphane klasörü: {root}");
+        let info = tf!("Kütüphane klasörü: {}", root);
         let ig = widgets::g_elide(&painter, &info, font_regular(11.5), p.text_faint, content_w);
         painter.galley(pos2(cx - ig.size().x * 0.5, y), ig, p.text_faint);
 
@@ -849,9 +862,9 @@ impl VideosPage {
             font_semi(15.0),
             p.text_primary,
         );
-        let sub = format!(
-            "Kanal ve video listesi hazırlanıyor · {:.1} sn",
-            started.elapsed().as_secs_f32()
+        let sub = tf!(
+            "Kanal ve video listesi hazırlanıyor · {} sn",
+            format!("{:.1}", started.elapsed().as_secs_f32())
         );
         painter.text(
             pos2(cx, area.top() + 46.0),
@@ -1007,7 +1020,7 @@ impl VideosPage {
         painter.text(
             pos2(cx, card.top() + 112.0),
             Align2::CENTER_CENTER,
-            "Videolar getirilemedi",
+            i18n::tr("Videolar getirilemedi"),
             font_xbold(21.0),
             p.text_primary,
         );
@@ -1015,7 +1028,7 @@ impl VideosPage {
         painter.text(
             pos2(cx, card.top() + 136.0 + mh + 14.0),
             Align2::CENTER_CENTER,
-            "Kanal adını veya tam kanal bağlantısını kontrol edip yeniden deneyin.",
+            i18n::tr("Kanal adını veya tam kanal bağlantısını kontrol edip yeniden deneyin."),
             font_regular(11.5),
             p.text_muted,
         );
@@ -1023,11 +1036,13 @@ impl VideosPage {
             pos2(cx - 86.0, card.top() + 136.0 + mh + 30.0),
             vec2(172.0, 42.0),
         );
-        if widgets::primary_button(ui, btn, "Tekrar dene", "vid-retry", true, 13.5) {
+        if widgets::primary_button(ui, btn, i18n::tr("Tekrar dene"), "vid-retry", true, 13.5) {
             if !self.input.trim().is_empty() {
                 self.start_fetch(&ctx, settings);
             } else {
-                outbox.push(AppMsg::Toast("Bir kanal adı ya da bağlantı yazın".into()));
+                outbox.push(AppMsg::Toast(
+                    i18n::tr("Bir kanal adı ya da bağlantı yazın").into(),
+                ));
                 self.focus_input = true;
             }
         }
@@ -1153,10 +1168,10 @@ impl VideosPage {
         // Alt satır: istatistik + konu etiketleri
         let mut meta_parts: Vec<String> = Vec::new();
         if !ch.subs_text.is_empty() {
-            meta_parts.push(ch.subs_text.clone());
+            meta_parts.push(i18n::localize_stat(&ch.subs_text));
         }
         if !ch.videos_text.is_empty() {
-            meta_parts.push(ch.videos_text.clone());
+            meta_parts.push(i18n::localize_stat(&ch.videos_text));
         }
         if !self.topics.is_empty() {
             meta_parts.push(
@@ -1183,7 +1198,7 @@ impl VideosPage {
         if widgets::sub_button(ui, sub_rect, "vid-channel-sub", subscribed, 11.5) {
             outbox.push(AppMsg::ToggleSubscription(Box::new(ch.clone())));
         }
-        let saved_txt = format!(
+        let saved_txt = tf!(
             "Kütüphanede: {} transkript · {} video",
             self.saved_tr.len(),
             self.saved_vid.len()
@@ -1201,7 +1216,7 @@ impl VideosPage {
         let row_h = 40.0;
         let day_w = 388.0;
         let day_rect = Rect::from_min_size(pos2(area.left(), y), vec2(day_w, row_h));
-        let day_labels: Vec<&str> = DAYS.iter().map(|d| d.0).collect();
+        let day_labels: Vec<&str> = DAYS.iter().map(|d| i18n::tr(d.0)).collect();
         if let Some(i) = widgets::segmented(ui, day_rect, &day_labels, self.day, "vid-day", 12.5)
             && i != self.day
         {
@@ -1210,7 +1225,9 @@ impl VideosPage {
         }
         let sort_w = 296.0;
         let sort_rect = Rect::from_min_size(pos2(day_rect.right() + 10.0, y), vec2(sort_w, row_h));
-        if let Some(i) = widgets::segmented(ui, sort_rect, &SORTS, self.sort, "vid-sort", 12.5)
+        let sort_labels: Vec<&str> = SORTS.iter().map(|s| i18n::tr(s)).collect();
+        if let Some(i) =
+            widgets::segmented(ui, sort_rect, &sort_labels, self.sort, "vid-sort", 12.5)
             && i != self.sort
         {
             self.sort = i;
@@ -1226,7 +1243,7 @@ impl VideosPage {
             &mut self.search,
             PillOpts {
                 id: "vid-search",
-                hint: "Başlık veya konu ara…",
+                hint: i18n::tr("Başlık veya konu ara…"),
                 button: None,
                 icon: PillIcon::Search,
                 loading: false,
@@ -1242,18 +1259,20 @@ impl VideosPage {
         if filtered.is_empty() {
             let (title, hint) = if self.videos.is_empty() {
                 (
-                    "Bu kanalda video bulunamadı",
-                    "Kanalda hiç video yok ya da liste alınamadı.",
+                    i18n::tr("Bu kanalda video bulunamadı"),
+                    i18n::tr("Kanalda hiç video yok ya da liste alınamadı."),
                 )
             } else if !self.search.trim().is_empty() {
                 (
-                    "Aramayla eşleşen video yok",
-                    "Farklı bir başlık ya da konu deneyin.",
+                    i18n::tr("Aramayla eşleşen video yok"),
+                    i18n::tr("Farklı bir başlık ya da konu deneyin."),
                 )
             } else {
                 (
-                    "Bu aralıkta video yok",
-                    "Daha geniş bir gün aralığı seçebilir ya da \"Tümü\"ne bakabilirsiniz.",
+                    i18n::tr("Bu aralıkta video yok"),
+                    i18n::tr(
+                        "Daha geniş bir gün aralığı seçebilir ya da \"Tümü\"ne bakabilirsiniz.",
+                    ),
                 )
             };
             let cw = list_area.width().min(540.0);
@@ -1357,9 +1376,9 @@ impl VideosPage {
                                 vec2(bw, 38.0),
                             );
                             let label = if more_loading {
-                                "Yükleniyor…"
+                                i18n::tr("Yükleniyor…")
                             } else {
-                                "Daha fazla yükle"
+                                i18n::tr("Daha fazla yükle")
                             };
                             if widgets::subtle_button(
                                 ui,
@@ -1403,10 +1422,11 @@ impl VideosPage {
         // Alt bilgi satırı
         let foot_y = area.bottom() - 2.0;
         let shown = filtered.len();
+        let total_label = i18n::count(total, "video", "video", "videos");
         let info = if shown == total {
-            format!("{total} video")
+            total_label
         } else {
-            format!("{shown} / {total} video")
+            format!("{shown} / {total_label}")
         };
         painter.text(
             pos2(area.left() + 2.0, foot_y),
@@ -1425,10 +1445,10 @@ impl VideosPage {
             painter.text(
                 pos2(area.right(), foot_y),
                 Align2::RIGHT_BOTTOM,
-                format!(
-                    "İşlem sürüyor: {} · {:.0} sn",
+                tf!(
+                    "İşlem sürüyor: {} · {} sn",
                     j.stage,
-                    j.started.elapsed().as_secs_f32()
+                    format!("{:.0}", j.started.elapsed().as_secs_f32())
                 ),
                 font_regular(10.5),
                 p.text_muted,
@@ -1476,7 +1496,7 @@ impl VideosPage {
                     let mg =
                         widgets::g_elide(&pr, &meta, font_regular(11.5), p.text_muted, w - 120.0);
                     pr.galley(pos2(28.0, meta_y), mg, p.text_muted);
-                    let file_line = format!(
+                    let file_line = tf!(
                         "Kütüphane: {}/{}",
                         path.parent()
                             .and_then(|x| x.file_name())
@@ -1518,7 +1538,7 @@ impl VideosPage {
                     if widgets::subtle_button(
                         ui,
                         b1,
-                        "Dosyayı aç",
+                        i18n::tr("Dosyayı aç"),
                         "vid-modal-open",
                         true,
                         true,
@@ -1530,7 +1550,7 @@ impl VideosPage {
                     if widgets::subtle_button(
                         ui,
                         b2,
-                        "Klasörde göster",
+                        i18n::tr("Klasörde göster"),
                         "vid-modal-reveal",
                         false,
                         true,
@@ -1538,7 +1558,8 @@ impl VideosPage {
                     ) {
                         library::reveal_in_file_manager(&path);
                     }
-                    let lang_note = format!("{} kelime", md.split_whitespace().count());
+                    let lang_note =
+                        i18n::count(md.split_whitespace().count(), "kelime", "word", "words");
                     pr.text(
                         pos2(w - 28.0, div_y + 29.0),
                         Align2::RIGHT_CENTER,
@@ -1574,7 +1595,7 @@ impl VideosPage {
                 });
                 if (closed && !guard) || close_clicked {
                     self.modal = None;
-                    outbox.push(AppMsg::Toast("Transkript kapatıldı".into()));
+                    outbox.push(AppMsg::Toast(i18n::tr("Transkript kapatıldı").into()));
                 }
             }
             Modal::Message { title, message } => {
@@ -1625,7 +1646,14 @@ impl VideosPage {
                     pr.galley(pos2(cx, 136.0), mg.clone(), p.text_secondary);
                     let btn =
                         Rect::from_min_size(pos2(cx - 70.0, 136.0 + mh + 30.0), vec2(140.0, 40.0));
-                    if widgets::primary_button(ui, btn, "Kapat", "vid-msg-close", true, 13.0) {
+                    if widgets::primary_button(
+                        ui,
+                        btn,
+                        i18n::tr("Kapat"),
+                        "vid-msg-close",
+                        true,
+                        13.0,
+                    ) {
                         close_clicked = true;
                     }
                 });
@@ -1734,7 +1762,7 @@ fn paint_video_card(
     if thumb_clicked {
         open_urls.push((
             library::transcript_url(&v.id),
-            format!("{} · YouTube'da açılıyor", short(&v.title, 48)),
+            tf!("{} · YouTube'da açılıyor", short(&v.title, 48)),
         ));
     }
     // Süre rozeti
@@ -1783,7 +1811,7 @@ fn paint_video_card(
         meta_parts.push(pl);
     }
     if !v.views_text.is_empty() {
-        meta_parts.push(v.views_text.clone());
+        meta_parts.push(i18n::localize_stat(&v.views_text));
     }
     if meta_parts.is_empty() && !topics.is_empty() {
         meta_parts.push(
@@ -1811,7 +1839,7 @@ fn paint_video_card(
     let bf = font_semi(10.5);
     let mut bx = tx;
     if saved_tr.is_some() {
-        let label = "Transkript kayıtlı";
+        let label = i18n::tr("Transkript kayıtlı");
         let lw = measure_text(&painter, label, bf.clone()).x;
         let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 26.0, bh));
         pill(
@@ -1831,7 +1859,7 @@ fn paint_video_card(
         bx = r.right() + 6.0;
     }
     if saved_vid.is_some() {
-        let label = "Video indirildi";
+        let label = i18n::tr("Video indirildi");
         let lw = measure_text(&painter, label, bf.clone()).x;
         let r = Rect::from_min_size(pos2(bx, by), vec2(lw + 22.0, bh));
         if r.right() < rect.right() - act_w + 10.0 {
@@ -1856,7 +1884,7 @@ fn paint_video_card(
         painter.text(
             pos2(tx, by + bh * 0.5),
             Align2::LEFT_CENTER,
-            "Transkript henüz kaydedilmedi",
+            i18n::tr("Transkript henüz kaydedilmedi"),
             font_regular(11.0),
             p.text_faint,
         );
@@ -1900,9 +1928,9 @@ fn paint_video_card(
     } else if job_is_download {
         // Başka bir videonun indirmesi sürüyor: düğmeleri soluk göster.
         let label = if saved_tr.is_some() {
-            "Transkripti aç"
+            i18n::tr("Transkripti aç")
         } else {
-            "Transkript çıkar"
+            i18n::tr("Transkript çıkar")
         };
         painter.rect_filled(primary, CornerRadius::same(17), with_alpha(p.accent, 0.12));
         painter.rect_stroke(
@@ -1922,7 +1950,7 @@ fn paint_video_card(
         if widgets::subtle_button(
             ui,
             primary,
-            "Transkripti aç",
+            i18n::tr("Transkripti aç"),
             &format!("vid-open-{}", v.id),
             true,
             true,
@@ -1933,7 +1961,7 @@ fn paint_video_card(
     } else if widgets::primary_button(
         ui,
         primary,
-        "Transkript çıkar",
+        i18n::tr("Transkript çıkar"),
         &format!("vid-tr-{}", v.id),
         true,
         12.0,
@@ -1979,7 +2007,7 @@ fn paint_video_card(
     if ext_clicked {
         open_urls.push((
             library::transcript_url(&v.id),
-            format!("{} · YouTube'da açılıyor", short(&v.title, 48)),
+            tf!("{} · YouTube'da açılıyor", short(&v.title, 48)),
         ));
     }
 

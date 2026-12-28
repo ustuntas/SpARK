@@ -6,6 +6,8 @@
 use std::io::Write;
 use std::process::{Command, Stdio};
 
+use crate::tf;
+
 pub const USER_AGENT: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 /// İsteğe eklenecek varsayılan başlıklar (Türkçe arayüz için `Accept-Language`).
@@ -26,12 +28,12 @@ pub fn get_bytes(url: &str) -> Result<Vec<u8>, String> {
             url,
         ])
         .output()
-        .map_err(|e| format!("curl çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("curl çalıştırılamadı: {}", e))?;
 
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
         let msg = err.trim().lines().last().unwrap_or("bilinmeyen hata");
-        return Err(format!("İstek başarısız ({url}): {msg}"));
+        return Err(tf!("İstek başarısız ({}): {}", url, msg));
     }
     Ok(output.stdout)
 }
@@ -67,20 +69,20 @@ pub fn post_json(url: &str, body: &str) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("curl çalıştırılamadı: {e}"))?;
+        .map_err(|e| tf!("curl çalıştırılamadı: {}", e))?;
 
     if let Some(mut stdin) = child.stdin.take()
         && let Err(e) = stdin.write_all(body.as_bytes())
     {
-        return Err(format!("İstek gövdesi gönderilemedi: {e}"));
+        return Err(tf!("İstek gövdesi gönderilemedi: {}", e));
     }
     let output = child
         .wait_with_output()
-        .map_err(|e| format!("curl beklenemedi: {e}"))?;
+        .map_err(|e| tf!("curl beklenemedi: {}", e))?;
     if !output.status.success() {
         let err = String::from_utf8_lossy(&output.stderr);
         let msg = err.trim().lines().last().unwrap_or("bilinmeyen hata");
-        return Err(format!("İstek başarısız ({url}): {msg}"));
+        return Err(tf!("İstek başarısız ({}): {}", url, msg));
     }
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }

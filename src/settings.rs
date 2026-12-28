@@ -4,6 +4,9 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
+use crate::i18n::{self, Lang};
+use crate::tf;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ThemeMode {
     Dark,
@@ -32,7 +35,7 @@ impl DownloadQuality {
         match self {
             DownloadQuality::Q1080 => "1080p",
             DownloadQuality::Q720 => "720p",
-            DownloadQuality::Best => "En iyi",
+            DownloadQuality::Best => i18n::tr("En iyi"),
         }
     }
     pub fn format_arg(self) -> &'static str {
@@ -52,6 +55,8 @@ pub struct Settings {
     /// `theme::PALETTES` içindeki palet kimliği.
     pub palette: String,
     pub transcript_pref: TranscriptPref,
+    /// Arayüz dili (Türkçe / İngilizce).
+    pub lang: Lang,
     pub timestamps: bool,
     pub download_quality: DownloadQuality,
     /// "Dene:" çiplerinde önerilen hazır kanal/arama girdileri.
@@ -65,6 +70,7 @@ impl Default for Settings {
             theme: ThemeMode::Dark,
             palette: "spark".to_string(),
             transcript_pref: TranscriptPref::Auto,
+            lang: Lang::Tr,
             timestamps: true,
             download_quality: DownloadQuality::Q1080,
             samples: DEFAULT_SAMPLES.iter().map(|s| s.to_string()).collect(),
@@ -147,6 +153,10 @@ impl Settings {
             Some("en") => TranscriptPref::English,
             _ => TranscriptPref::Auto,
         };
+        s.lang = match str_of("lang").as_deref() {
+            Some("en") => Lang::En,
+            _ => Lang::Tr,
+        };
         s.timestamps = v.get("timestamps").and_then(Value::as_bool).unwrap_or(true);
         s.download_quality = match str_of("download_quality").as_deref() {
             Some("720") => DownloadQuality::Q720,
@@ -178,7 +188,7 @@ impl Settings {
         let path = settings_path();
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)
-                .map_err(|e| format!("Ayarlar dizini oluşturulamadı: {e}"))?;
+                .map_err(|e| tf!("Ayarlar dizini oluşturulamadı: {}", e))?;
         }
         let v = json!({
             "root_dir": self.root_dir,
@@ -189,6 +199,7 @@ impl Settings {
                 TranscriptPref::Turkish => "tr",
                 TranscriptPref::English => "en",
             },
+            "lang": self.lang.code(),
             "timestamps": self.timestamps,
             "download_quality": match self.download_quality {
                 DownloadQuality::Q1080 => "1080",
@@ -198,14 +209,14 @@ impl Settings {
             "samples": self.samples,
         });
         let text = serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?;
-        std::fs::write(&path, text).map_err(|e| format!("Ayarlar kaydedilemedi: {e}"))
+        std::fs::write(&path, text).map_err(|e| tf!("Ayarlar kaydedilemedi: {}", e))
     }
 }
 
 /// Kısa yardımcı: bir yolun var olup olmadığına bakmadan ebeveyn dizinleri oluşturur.
 pub fn ensure_dir(path: &Path) -> Result<(), String> {
     std::fs::create_dir_all(path)
-        .map_err(|e| format!("Dizin oluşturulamadı ({}): {e}", path.display()))
+        .map_err(|e| tf!("Dizin oluşturulamadı ({}): {}", path.display(), e))
 }
 
 #[cfg(test)]
