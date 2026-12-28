@@ -30,6 +30,10 @@ vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarla
 > Şartları'na ve yürürlükteki telif mevzuatına uymakla yükümlüsünüz. Ayrıntılar
 > ve sorumluluk reddi: [DISCLAIMER.md](DISCLAIMER.md).
 
+> **Sürüm adlandırması:** Ad ve arayüzdeki `v2` ürün neslini (ikinci SpARK),
+> `0.2.0` / `v0.2.0` ise [SemVer](https://semver.org/lang/tr/) yazılım sürümünü
+> belirtir; ikisi bilinçli olarak ayrı tutulur.
+
 ## Ekran görüntüleri
 
 | Karşılama ekranı (Türkçe) | Alternatif kanallar (Türkçe) | Ayarlar — eğitim bildirimi ve Üyelikler (Türkçe) |
