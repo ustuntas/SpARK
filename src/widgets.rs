@@ -25,6 +25,12 @@ pub enum AppMsg {
     ToggleSubscription(Box<ChannelInfo>),
     /// Kanalı üye yap (zaten üyeyse dokunma).
     AddSubscription(Box<ChannelInfo>),
+    /// Üyelik kaydının görünen adını ve/veya handle'ını güncelle.
+    UpdateSubscription {
+        key: String,
+        title: String,
+        handle: String,
+    },
 }
 
 // ---------------------------------------------------------------------------

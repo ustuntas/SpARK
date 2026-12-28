@@ -1,8 +1,10 @@
 //! "Ayarlar" sekmesi: kütüphane ana dizini (uygulama içi klasör seçici),
 //! tema modu (koyu/açık), vurgu paleti, transkript dili, zaman damgası,
-//! indirme kalitesi ve araç durumu.
+//! indirme kalitesi, araç durumu, yalnızca eğitim amaçlı kullanım bildirimi
+//! ve üyeliklerin (abone olunan kanallar) yönetimi.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use eframe::egui::{
     self, Align, Align2, CornerRadius, CursorIcon, Id, Layout, Rect, Sense, Stroke, StrokeKind, Ui,
@@ -12,10 +14,12 @@ use eframe::egui::{
 use crate::i18n::{self, Lang};
 use crate::library;
 use crate::settings::{self, DownloadQuality, MAX_SAMPLES, Settings, ThemeMode, TranscriptPref};
+use crate::subscriptions::{self, Subscription};
 use crate::tf;
 use crate::theme::*;
 use crate::videos;
 use crate::widgets::{self, AppMsg, ButtonIcon, PillIcon, PillOpts};
+use crate::youtube;
 
 // ---------------------------------------------------------------------------
 // Klasör tarayıcı durumu
@@ -141,10 +145,22 @@ fn probe_tools() -> Tools {
 
 // ---------------------------------------------------------------------------
 
+/// "Üyelikler" kartında satır içi düzenleme durumu.
+struct SubEdit {
+    key: String,
+    title: String,
+    handle: String,
+    focus: bool,
+}
+
 pub struct SettingsPage {
     browser: Option<DirBrowser>,
     tools: Option<Tools>,
     scroll_top: bool,
+    subs_search: String,
+    subs_add: String,
+    subs_resolving: Option<Receiver<Result<youtube::ChannelInfo, String>>>,
+    subs_edit: Option<SubEdit>,
 }
 
 impl SettingsPage {
@@ -153,6 +169,10 @@ impl SettingsPage {
             browser: None,
             tools: None,
             scroll_top: true,
+            subs_search: String::new(),
+            subs_add: String::new(),
+            subs_resolving: None,
+            subs_edit: None,
         }
     }
 
@@ -173,12 +193,14 @@ impl SettingsPage {
         area: Rect,
         full: Rect,
         settings: &mut Settings,
+        subs: &[Subscription],
         outbox: &mut Vec<AppMsg>,
     ) {
         let ctx = ui.ctx().clone();
         if self.tools.is_none() {
             self.tools = Some(probe_tools());
         }
+        self.poll_sub_resolve(outbox);
         let painter = ui.painter().clone();
         let p = pal();
 
@@ -272,7 +294,9 @@ impl SettingsPage {
                 sa.show(ui, |ui| {
                     ui.spacing_mut().item_spacing = vec2(0.0, gap);
                     let width = ui.available_width();
+                    self.ui_notice(ui, width);
                     self.ui_transcript(ui, width, settings, outbox);
+                    self.ui_subscriptions(ui, width, subs, outbox);
                     self.ui_tools(ui, width, settings, outbox);
                     ui.add_space(4.0);
                 });
@@ -1104,6 +1128,492 @@ impl SettingsPage {
             *settings = def;
             settings.root_dir = keep_root;
             self.changed(outbox, i18n::tr("Ayarlar varsayılana döndürüldü"));
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Yalnızca eğitim amaçlıdır bildirimi
+    // -----------------------------------------------------------------------
+
+    fn ui_notice(&self, ui: &mut Ui, width: f32) {
+        let p = pal();
+        let x0 = 22.0;
+        let inner_w = width - x0 * 2.0;
+        let body = i18n::tr(
+            "SpARK yalnızca eğitim, araştırma ve kişisel öğrenme amacıyla geliştirilmiştir. Hiçbir medya içeriği barındırmaz veya dağıtmaz; telif korumasını, DRM'yi ya da erişim kısıtlarını aşmaz. İndirdiğiniz içeriklerin telif haklarına ve YouTube Hizmet Şartları'na uymak sizin sorumluluğunuzdadır. Ayrıntılar için DISCLAIMER.md.",
+        );
+        let g = widgets::g_wrap(
+            ui.painter(),
+            body,
+            font_regular(11.5),
+            p.text_muted,
+            inner_w,
+            8,
+        );
+        let card_h = 54.0 + 6.0 + g.size().y + 16.0;
+        let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
+        let painter = ui.painter().clone();
+        widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
+        Self::section_header(
+            &painter,
+            rect,
+            i18n::tr("Yalnızca eğitim amaçlıdır"),
+            i18n::tr("telif hakları ve sorumluluk"),
+        );
+        painter.galley(
+            pos2(rect.left() + x0, rect.top() + 54.0 + 2.0),
+            g,
+            p.text_muted,
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Üyelikler: listeleme, arama, ekleme, düzenleme, çıkarma
+    // -----------------------------------------------------------------------
+
+    fn poll_sub_resolve(&mut self, outbox: &mut Vec<AppMsg>) {
+        let msg = match &self.subs_resolving {
+            Some(rx) => rx.try_recv(),
+            None => return,
+        };
+        match msg {
+            Ok(Ok(ch)) => {
+                self.subs_resolving = None;
+                self.subs_add.clear();
+                outbox.push(AppMsg::AddSubscription(Box::new(ch)));
+            }
+            Ok(Err(e)) => {
+                self.subs_resolving = None;
+                outbox.push(AppMsg::Toast(tf!("Kanal bulunamadı: {}", e)));
+            }
+            Err(TryRecvError::Empty) => {}
+            Err(TryRecvError::Disconnected) => {
+                self.subs_resolving = None;
+                outbox.push(AppMsg::Toast(
+                    i18n::tr("Kanal araması beklenmedik şekilde kapandı").into(),
+                ));
+            }
+        }
+    }
+
+    fn start_sub_resolve(&mut self, ctx: &egui::Context, outbox: &mut Vec<AppMsg>) {
+        if self.subs_resolving.is_some() {
+            outbox.push(AppMsg::Toast(
+                i18n::tr("Kanal aranıyor, lütfen bekleyin").into(),
+            ));
+            return;
+        }
+        let q = self.subs_add.trim().to_string();
+        if q.is_empty() {
+            outbox.push(AppMsg::Toast(
+                i18n::tr("Bir kanal adı, @handle ya da bağlantı yazın").into(),
+            ));
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.subs_resolving = Some(rx);
+        let ctx2 = ctx.clone();
+        std::thread::spawn(move || {
+            let res = youtube::resolve_channel(&q);
+            let _ = tx.send(res);
+            ctx2.request_repaint();
+        });
+        ctx.request_repaint();
+    }
+
+    fn ui_subscriptions(
+        &mut self,
+        ui: &mut Ui,
+        width: f32,
+        subs: &[Subscription],
+        outbox: &mut Vec<AppMsg>,
+    ) {
+        let ctx = ui.ctx().clone();
+        let p = pal();
+        let x0 = 22.0;
+        let inner_w = width - x0 * 2.0;
+
+        // Arama: başlık, handle, açıklama ve anahtar kelimelerde Türkçe duyarsız.
+        let filtered: Vec<&Subscription> = subscriptions::filter(subs, &self.subs_search);
+
+        let row_h = 56.0;
+        let row_gap = 6.0;
+        let edit_h = 136.0;
+        let empty_h = 54.0;
+        let list_max_h = 324.0;
+        let list_top = 54.0 + 8.0 + 40.0 + 8.0 + 38.0 + 12.0;
+
+        let edit_key = self.subs_edit.as_ref().map(|e| e.key.clone());
+        let mut content_h = 0.0f32;
+        if filtered.is_empty() {
+            content_h = empty_h;
+        } else {
+            for (i, s) in filtered.iter().enumerate() {
+                if i > 0 {
+                    content_h += row_gap;
+                }
+                let is_edit = edit_key
+                    .as_deref()
+                    .is_some_and(|k| k == subscriptions::channel_key(&s.channel));
+                content_h += if is_edit { edit_h } else { row_h };
+            }
+        }
+        let list_h = content_h.min(list_max_h).max(empty_h);
+        let card_h = list_top + list_h + 16.0;
+        let (rect, _) = ui.allocate_exact_size(vec2(width, card_h), Sense::hover());
+        let painter = ui.painter().clone();
+        widgets::card(&painter, rect, 18, p.surface, p.stroke_soft);
+        Self::section_header(
+            &painter,
+            rect,
+            i18n::tr("Üyelikler"),
+            i18n::tr("abone olunan kanallar"),
+        );
+        // Sağ üstte (süzülmüş) kanal sayısı
+        let cnt = i18n::count(filtered.len(), "kanal", "channel", "channels");
+        let cg = widgets::g_elide(&painter, &cnt, font_regular(11.0), p.text_muted, inner_w);
+        let cw = cg.size().x;
+        painter.galley(
+            pos2(
+                rect.right() - x0 - cw,
+                rect.top() + 29.0 - cg.size().y * 0.5,
+            ),
+            cg,
+            p.text_muted,
+        );
+
+        // Ekleme kutusu: kanal adı / @handle / bağlantı + Ekle düğmesi.
+        let add_rect = Rect::from_min_size(
+            pos2(rect.left() + x0, rect.top() + 62.0),
+            vec2(inner_w, 40.0),
+        );
+        let loading = self.subs_resolving.is_some();
+        let submitted = widgets::pill_input(
+            ui,
+            add_rect,
+            &mut self.subs_add,
+            PillOpts {
+                id: "set-sub-add",
+                hint: i18n::tr("Kanal adı, @handle ya da bağlantı…"),
+                button: Some(i18n::tr("Ekle")),
+                icon: PillIcon::Search,
+                loading,
+                font_size: 12.5,
+            },
+            false,
+        );
+        if submitted && !loading {
+            self.start_sub_resolve(&ctx, outbox);
+        }
+
+        // Arama kutusu.
+        let search_rect = Rect::from_min_size(
+            pos2(rect.left() + x0, rect.top() + 110.0),
+            vec2(inner_w, 38.0),
+        );
+        widgets::pill_input(
+            ui,
+            search_rect,
+            &mut self.subs_search,
+            PillOpts::search("set-sub-search", i18n::tr("Üyeliklerde ara…"), None),
+            false,
+        );
+
+        // Liste (kendi kaydırma alanında; kart yüksekliği görünür alanla sınırlı).
+        let list_rect = Rect::from_min_size(
+            pos2(rect.left() + x0, rect.top() + list_top),
+            vec2(inner_w, list_h),
+        );
+        let mut edit_start: Option<(String, String, String)> = None;
+        let mut edit_save: Option<(String, String, String)> = None;
+        let mut edit_cancel = false;
+        let mut remove_key: Option<String> = None;
+
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(list_rect)
+                .layout(Layout::top_down(Align::Min)),
+            |ui| {
+                let sa = egui::ScrollArea::vertical()
+                    .id_salt("set-sub-list")
+                    .max_height(list_h)
+                    .auto_shrink([false, false]);
+                sa.show(ui, |ui| {
+                    // Liste çizimleri görünüm alanına kırpılan iç painter ile yapılır.
+                    let pr = ui.painter().clone();
+                    ui.spacing_mut().item_spacing = vec2(0.0, row_gap);
+                    let row_w = ui.available_width();
+
+                    if filtered.is_empty() {
+                        let msg = if subs.is_empty() {
+                            i18n::tr(
+                                "Henüz üyelik yok. Yukarıdan kanal ekleyin ya da kartlardaki Üye ol düğmesini kullanın.",
+                            )
+                        } else {
+                            i18n::tr("Üyeliklerde eşleşen kanal yok")
+                        };
+                        let g = widgets::g_wrap_centered(
+                            &pr,
+                            msg,
+                            font_regular(12.0),
+                            p.text_muted,
+                            row_w - 20.0,
+                            2,
+                        );
+                        let (r, _) = ui.allocate_exact_size(vec2(row_w, empty_h), Sense::hover());
+                        pr.galley(
+                            pos2(r.center().x, r.center().y - g.size().y * 0.5),
+                            g,
+                            p.text_muted,
+                        );
+                        return;
+                    }
+
+                    for s in &filtered {
+                        let key = subscriptions::channel_key(&s.channel);
+                        let editing = self
+                            .subs_edit
+                            .as_ref()
+                            .is_some_and(|e| e.key == key);
+                        if editing {
+                            let e = self.subs_edit.as_mut().unwrap();
+                            let (r, _) =
+                                ui.allocate_exact_size(vec2(row_w, edit_h), Sense::hover());
+                            pr.rect_filled(r, CornerRadius::same(12), p.surface_inset);
+                            pr.rect_stroke(
+                                r,
+                                CornerRadius::same(12),
+                                Stroke::new(1.0, p.stroke_mid),
+                                StrokeKind::Inside,
+                            );
+                            let pad = 12.0;
+                            let field_w = r.width() - pad * 2.0;
+
+                            let title_rect = Rect::from_min_size(
+                                pos2(r.left() + pad, r.top() + 12.0),
+                                vec2(field_w, 38.0),
+                            );
+                            let focus = e.focus;
+                            e.focus = false;
+                            // `pill_input` metin kutusunu `ui.put` ile yerleştirirken
+                            // üst düzeni de ilerletir; alanlar ayrı bir çocuk UI'da
+                            // çizilir ki düzenleme satırından sonraki satırlar kaymasın.
+                            let mut t_ui = ui.new_child(
+                                UiBuilder::new()
+                                    .max_rect(title_rect)
+                                    .layout(Layout::top_down(Align::Min)),
+                            );
+                            widgets::pill_input(
+                                &mut t_ui,
+                                title_rect,
+                                &mut e.title,
+                                PillOpts {
+                                    id: "set-sub-edit-title",
+                                    hint: i18n::tr("Kanal adı"),
+                                    button: None,
+                                    icon: PillIcon::None,
+                                    loading: false,
+                                    font_size: 12.5,
+                                },
+                                focus,
+                            );
+                            let handle_rect = Rect::from_min_size(
+                                pos2(r.left() + pad, r.top() + 56.0),
+                                vec2(field_w, 38.0),
+                            );
+                            let mut h_ui = ui.new_child(
+                                UiBuilder::new()
+                                    .max_rect(handle_rect)
+                                    .layout(Layout::top_down(Align::Min)),
+                            );
+                            widgets::pill_input(
+                                &mut h_ui,
+                                handle_rect,
+                                &mut e.handle,
+                                PillOpts {
+                                    id: "set-sub-edit-handle",
+                                    hint: "@handle",
+                                    button: None,
+                                    icon: PillIcon::None,
+                                    loading: false,
+                                    font_size: 12.5,
+                                },
+                                false,
+                            );
+
+                            let cancel_rect = Rect::from_min_size(
+                                pos2(r.left() + pad, r.top() + 98.0),
+                                vec2(74.0, 30.0),
+                            );
+                            let save_rect = Rect::from_min_size(
+                                pos2(r.right() - pad - 86.0, r.top() + 98.0),
+                                vec2(86.0, 30.0),
+                            );
+                            if widgets::subtle_button(
+                                ui,
+                                cancel_rect,
+                                i18n::tr("İptal"),
+                                "set-sub-edit-cancel",
+                                false,
+                                true,
+                                11.5,
+                            ) {
+                                edit_cancel = true;
+                            }
+                            if widgets::subtle_button(
+                                ui,
+                                save_rect,
+                                i18n::tr("Kaydet"),
+                                "set-sub-edit-save",
+                                true,
+                                true,
+                                11.5,
+                            ) {
+                                edit_save =
+                                    Some((e.key.clone(), e.title.clone(), e.handle.clone()));
+                            }
+                        } else {
+                            let (r, resp) =
+                                ui.allocate_exact_size(vec2(row_w, row_h), Sense::hover());
+                            let t = ctx.animate_bool_with_time(
+                                Id::unique(("set-sub-row-anim", key.as_str())),
+                                resp.hovered(),
+                                0.10,
+                            );
+                            pr.rect_filled(
+                                r,
+                                CornerRadius::same(12),
+                                lerp_color(p.surface_inset, p.surface_hover, t),
+                            );
+                            pr.rect_stroke(
+                                r,
+                                CornerRadius::same(12),
+                                Stroke::new(1.0, p.stroke_soft),
+                                StrokeKind::Inside,
+                            );
+
+                            // Avatar
+                            let av = Rect::from_center_size(
+                                pos2(r.left() + 34.0, r.center().y),
+                                vec2(30.0, 30.0),
+                            );
+                            paint_avatar(&pr, av, None, &s.channel.title, p.stroke_soft);
+
+                            // Sağdaki düğmeler
+                            let del_rect = Rect::from_min_size(
+                                pos2(r.right() - 10.0 - 68.0, r.center().y - 14.0),
+                                vec2(68.0, 28.0),
+                            );
+                            let ed_rect = Rect::from_min_size(
+                                pos2(del_rect.left() - 6.0 - 78.0, r.center().y - 14.0),
+                                vec2(78.0, 28.0),
+                            );
+                            let txt_w = (ed_rect.left() - 10.0 - (r.left() + 56.0)).max(40.0);
+
+                            // Başlık + alt bilgi (handle · abone · video)
+                            let tg = widgets::g_elide(
+                                &pr,
+                                &s.channel.title,
+                                font_semi(12.5),
+                                p.text_primary,
+                                txt_w,
+                            );
+                            pr.galley(
+                                pos2(r.left() + 56.0, r.center().y - 16.0),
+                                tg,
+                                p.text_primary,
+                            );
+                            let mut parts: Vec<String> = Vec::new();
+                            let dh = s.channel.display_handle();
+                            if !dh.is_empty() {
+                                parts.push(dh);
+                            }
+                            if !s.channel.subs_text.is_empty() {
+                                parts.push(i18n::localize_stat(&s.channel.subs_text));
+                            }
+                            if !s.channel.videos_text.is_empty() {
+                                parts.push(i18n::localize_stat(&s.channel.videos_text));
+                            }
+                            let meta = parts.join(" · ");
+                            let mg = widgets::g_elide(
+                                &pr,
+                                &meta,
+                                font_regular(11.0),
+                                p.text_muted,
+                                txt_w,
+                            );
+                            pr.galley(
+                                pos2(r.left() + 56.0, r.center().y + 2.0),
+                                mg,
+                                p.text_muted,
+                            );
+
+                            if widgets::subtle_button(
+                                ui,
+                                ed_rect,
+                                i18n::tr("Düzenle"),
+                                &format!("set-sub-edit-{key}"),
+                                false,
+                                true,
+                                11.0,
+                            ) {
+                                edit_start = Some((
+                                    key.clone(),
+                                    s.channel.title.clone(),
+                                    s.channel.display_handle(),
+                                ));
+                            }
+                            if widgets::subtle_button(
+                                ui,
+                                del_rect,
+                                i18n::tr("Çıkar"),
+                                &format!("set-sub-remove-{key}"),
+                                false,
+                                true,
+                                11.0,
+                            ) {
+                                remove_key = Some(key.clone());
+                            }
+                        }
+                    }
+                });
+            },
+        );
+
+        if edit_cancel {
+            self.subs_edit = None;
+        }
+        if let Some((key, title, handle)) = edit_save {
+            if title.trim().is_empty() && handle.trim().is_empty() {
+                outbox.push(AppMsg::Toast(
+                    i18n::tr("Kanal adı veya @handle boş olamaz").into(),
+                ));
+            } else {
+                self.subs_edit = None;
+                outbox.push(AppMsg::UpdateSubscription {
+                    key,
+                    title: title.trim().to_string(),
+                    handle: handle.trim().to_string(),
+                });
+            }
+        }
+        if let Some((key, title, handle)) = edit_start {
+            self.subs_edit = Some(SubEdit {
+                key,
+                title,
+                handle,
+                focus: true,
+            });
+        }
+        if let Some(key) = remove_key
+            && let Some(s) = subs
+                .iter()
+                .find(|s| subscriptions::channel_key(&s.channel) == key)
+        {
+            if self.subs_edit.as_ref().is_some_and(|e| e.key == key) {
+                self.subs_edit = None;
+            }
+            outbox.push(AppMsg::ToggleSubscription(Box::new(s.channel.clone())));
         }
     }
 

@@ -10,7 +10,9 @@ use std::path::PathBuf;
 use serde_json::{Value, json};
 
 use crate::date;
+use crate::i18n;
 use crate::settings;
+use crate::text;
 use crate::tf;
 use crate::youtube::ChannelInfo;
 
@@ -135,6 +137,86 @@ pub fn remove(subs: &mut Vec<Subscription>, ch: &ChannelInfo) -> bool {
     subs.len() != before
 }
 
+/// Kullanıcının yazdığı handle'ı "@handle" biçimine getirir. Tam bağlantı
+/// verilmişse içindeki `@…` parçası alınır (örn. `youtube.com/@TEDEd` → `@TEDEd`).
+fn normalize_handle(raw: &str) -> String {
+    let t = raw.trim();
+    if t.is_empty() {
+        return String::new();
+    }
+    if let Some(i) = t.find('@') {
+        return t[i..]
+            .chars()
+            .take_while(|c| !matches!(c, '/' | '?' | '#' | ' ' | '\t'))
+            .collect();
+    }
+    let h = t.trim_start_matches('/').trim_start_matches('@').trim();
+    if h.is_empty() {
+        String::new()
+    } else {
+        format!("@{h}")
+    }
+}
+
+/// Üyelik kaydının görünen adını ve/veya handle'ını günceller; güncellenen
+/// kanalın başlığını döner. Kayıt bulunamazsa ya da iki alan da boşsa hata döner.
+pub fn update(
+    subs: &mut [Subscription],
+    key: &str,
+    title: &str,
+    handle: &str,
+) -> Result<String, String> {
+    let title = title.trim();
+    let handle = normalize_handle(handle);
+    if title.is_empty() && handle.is_empty() {
+        return Err(i18n::tr("Kanal adı veya @handle boş olamaz").into());
+    }
+    let Some(s) = subs.iter_mut().find(|s| channel_key(&s.channel) == key) else {
+        return Err(i18n::tr("Üyelik bulunamadı").into());
+    };
+    if !title.is_empty() {
+        s.channel.title = title.to_string();
+    }
+    if !handle.is_empty() {
+        s.channel.handle = handle;
+        if s.channel.url.is_empty() {
+            s.channel.url = format!("https://www.youtube.com/{}", s.channel.handle);
+        }
+    }
+    Ok(s.channel.title.clone())
+}
+
+/// Kayıt arama sorgusuyla eşleşiyor mu? Başlık ve handle içinde her yerde;
+/// anahtar kelimeler ve açıklamada ise yalnızca kelime başından arar
+/// ("ted" → "united" / "created" eşleşmez). Türkçe karakter ve büyük/küçük
+/// harf duyarsızdır; boş sorgu her kaydı eşleştirir.
+pub fn matches(s: &Subscription, query: &str) -> bool {
+    let q = text::fold_tr(query.trim());
+    if q.is_empty() {
+        return true;
+    }
+    let ch = &s.channel;
+    let head = text::fold_tr(&format!("{} {}", ch.title, ch.handle));
+    if head.contains(&q) {
+        return true;
+    }
+    let mut extra = ch.keywords.join(" ");
+    extra.push(' ');
+    extra.push_str(&ch.description);
+    let folded = text::fold_tr(&extra);
+    if q.contains(' ') && folded.contains(&q) {
+        return true;
+    }
+    folded
+        .split(|c: char| !c.is_alphanumeric())
+        .any(|w| w.starts_with(&q))
+}
+
+/// Sorguya uyan kayıtları özgün sırayla döner.
+pub fn filter<'a>(subs: &'a [Subscription], query: &str) -> Vec<&'a Subscription> {
+    subs.iter().filter(|s| matches(s, query)).collect()
+}
+
 /// Diskten üyelikleri okur. Dosya yoksa ya da bozuksa boş liste döner.
 pub fn load() -> Vec<Subscription> {
     let Ok(text) = std::fs::read_to_string(config_path()) else {
@@ -250,5 +332,74 @@ mod tests {
         t.id = String::new();
         t.handle = String::new();
         assert_eq!(channel_key(&t), "t:adsız kanal");
+    }
+
+    #[test]
+    fn handle_normalization() {
+        assert_eq!(normalize_handle("  @TEDEd "), "@TEDEd");
+        assert_eq!(normalize_handle("TEDEd"), "@TEDEd");
+        assert_eq!(normalize_handle("/@TEDEd/featured"), "@TEDEd");
+        assert_eq!(
+            normalize_handle("https://www.youtube.com/@TEDEd?si=abc"),
+            "@TEDEd"
+        );
+        assert_eq!(normalize_handle("   "), "");
+    }
+
+    #[test]
+    fn search_matches_title_handle_description_and_keywords() {
+        let mut subs = Vec::new();
+        let a = chan("UC1", "Veritasium", "@veritasium");
+        let mut b = chan("UC2", "Eğitim Atölyesi", "@EgitimAtolye");
+        b.description = "Fizik ve matematik deneyleri".to_string();
+        b.keywords = vec!["fen".to_string(), "deney".to_string()];
+        add(&mut subs, &a);
+        add(&mut subs, &b);
+        // Boş ya da yalnız boşluk sorgusu tüm kayıtları döner.
+        assert_eq!(filter(&subs, "").len(), 2);
+        assert_eq!(filter(&subs, "   ").len(), 2);
+        // Başlıkta Türkçe karakter ve büyük/küçük harf duyarsız arama.
+        assert_eq!(filter(&subs, "egitim").len(), 1);
+        assert_eq!(filter(&subs, "EĞİTİM").len(), 1);
+        assert_eq!(filter(&subs, "atolye").len(), 1);
+        // Handle, açıklama ve anahtar kelimelerde arama.
+        assert_eq!(filter(&subs, "@veritasium").len(), 1);
+        assert_eq!(filter(&subs, "matematik").len(), 1);
+        assert_eq!(filter(&subs, "DENEY").len(), 1);
+        assert_eq!(filter(&subs, "fen").len(), 1);
+        assert_eq!(filter(&subs, "bilim").len(), 1);
+        assert!(filter(&subs, "uzay").is_empty());
+        // Açıklama ve anahtar kelimelerde yalnızca kelime başından eşleşir:
+        // "ted" → "created" / "united" değil.
+        let mut c = chan("UC3", "Omega", "@omega");
+        c.description = "Created by a team".to_string();
+        c.keywords = vec!["space".to_string(), "united states".to_string()];
+        add(&mut subs, &c);
+        assert!(filter(&subs, "ted").is_empty());
+        assert_eq!(filter(&subs, "created").len(), 1);
+        assert_eq!(filter(&subs, "team").len(), 1);
+        // Çok kelimeli sorgular anahtar kelime/açıklamada bütün olarak aranır.
+        assert_eq!(filter(&subs, "united states").len(), 1);
+        assert_eq!(filter(&subs, "states").len(), 1);
+    }
+
+    #[test]
+    fn update_changes_title_and_handle() {
+        let mut subs = Vec::new();
+        let a = chan("UC1", "Eski Ad", "@eski");
+        add(&mut subs, &a);
+        let key = channel_key(&a);
+        let name = update(&mut subs, &key, "  Yeni Ad  ", "yeni").expect("güncellenmeli");
+        assert_eq!(name, "Yeni Ad");
+        assert_eq!(subs[0].channel.title, "Yeni Ad");
+        assert_eq!(subs[0].channel.handle, "@yeni");
+        // Yalnız handle güncellemesi başlığı korur.
+        let name = update(&mut subs, &key, "   ", "@ikinci").expect("güncellenmeli");
+        assert_eq!(name, "Yeni Ad");
+        assert_eq!(subs[0].channel.handle, "@ikinci");
+        // İki alan da boşsa hata.
+        assert!(update(&mut subs, &key, "  ", "  ").is_err());
+        // Bilinmeyen kayıt.
+        assert!(update(&mut subs, "id:yok", "Ad", "@handle").is_err());
     }
 }

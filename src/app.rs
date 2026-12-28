@@ -2379,8 +2379,14 @@ impl eframe::App for SpARKApp {
                 );
             }
             Tab::Settings => {
-                self.settings_page
-                    .show(ui, inner, full, &mut self.settings, &mut outbox);
+                self.settings_page.show(
+                    ui,
+                    inner,
+                    full,
+                    &mut self.settings,
+                    &self.subs,
+                    &mut outbox,
+                );
             }
         }
 
@@ -2398,6 +2404,19 @@ impl eframe::App for SpARKApp {
                 }
                 AppMsg::ToggleSubscription(ch) => self.toggle_subscription(&ch),
                 AppMsg::AddSubscription(ch) => self.add_subscription(&ch),
+                AppMsg::UpdateSubscription { key, title, handle } => {
+                    match subscriptions::update(&mut self.subs, &key, &title, &handle) {
+                        Ok(name) => {
+                            if let Err(e) = subscriptions::save(&self.subs) {
+                                self.set_toast(&e);
+                            } else {
+                                self.collage.on_enter();
+                                self.set_toast(&tf!("Üyelik güncellendi: {}", name));
+                            }
+                        }
+                        Err(e) => self.set_toast(&e),
+                    }
+                }
             }
         }
         if apply_theme {

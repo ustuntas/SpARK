@@ -32,11 +32,11 @@ vurgu paletleri). Arayüz **Türkçe ve İngilizce** kullanılabilir; dil Ayarla
 
 ## Ekran görüntüleri
 
-| Karşılama ekranı (Türkçe) | Alternatif kanallar (Türkçe) |
-|---|---|
-| ![Karşılama ekranı](docs/screenshots/welcome.png) | ![Alternatif kanallar](docs/screenshots/alternatives.png) |
+| Karşılama ekranı (Türkçe) | Alternatif kanallar (Türkçe) | Ayarlar — eğitim bildirimi ve Üyelikler (Türkçe) |
+|---|---|---|
+| ![Karşılama ekranı](docs/screenshots/welcome.png) | ![Alternatif kanallar](docs/screenshots/alternatives.png) | ![Ayarlar](docs/screenshots/settings.png) |
 
-| Karşılama ekranı (English) | Ayarlar → Dil (English) |
+| Karşılama ekranı (English) | Settings — educational notice and Subscriptions (English) |
 |---|---|
 | ![Welcome](docs/screenshots/welcome_en.png) | ![Settings](docs/screenshots/settings_en.png) |
 
@@ -183,7 +183,25 @@ hâlinde gösterir; transkriptler kolajın parçasıdır.
 ### 5. Ayarlar
 
 İki kolonlu düzen: solda **Dil**, **Görünüm**, **Kütüphane** ve **Dene
-kanalları**, sağda **Transkript ve indirme** ile **Araçlar**.
+kanalları**, sağda **Yalnızca eğitim amaçlıdır** bildirimi, **Transkript ve
+indirme**, **Üyelikler** ile **Araçlar**.
+
+- **Yalnızca eğitim amaçlıdır** — uygulamanın yalnızca eğitim, araştırma ve
+  kişisel öğrenme amacıyla geliştirildiğini, hiçbir medya içeriği
+  barındırmadığını/dağıtmadığını, telif koruması, DRM ya da erişim
+  kısıtlarını aşmadığını ve indirilen içerikler için telif hakları ile YouTube
+  Hizmet Şartları'na uyumun kullanıcı sorumluluğunda olduğunu bildiren kart.
+  Metin arayüz diline göre Türkçe ya da İngilizce gösterilir; ayrıntılar için
+  [DISCLAIMER.md](DISCLAIMER.md).
+- **Üyelikler** — abone olunan kanalların ayrı bir kart altında yönetimi
+  (CRUD): üstteki hap girdiyle kanal adı / `@handle` / bağlantı yazılıp `Ekle`
+  ile aranır ve eklenir (zaten üyeyse uyarı verilir); `Üyeliklerde ara…`
+  kutusu başlık, handle, açıklama ve anahtar kelimelerde Türkçe karakter ve
+  büyük/küçük harf duyarsız canlı süzme yapar; her satırdaki `Düzenle`
+  görünen adı ve `@handle`'ı satır içinde düzenlemeye, `Çıkar` üyelikten
+  çıkarmaya izin verir. Liste kendi kaydırma alanında gösterilir (en çok 324
+  piksel yüksekliğinde, taşma yok); değişiklikler anında
+  `subscriptions.json`'a yazılır, toast ile bildirilir ve Kolaj tazelenir.
 
 - **Dil** — arayüz dili (`Türkçe` / `English`). Seçim anında tüm arayüz yeniden
   çizilir, `settings.json`'a `"lang"` olarak yazılır ve toast ile bildirilir.
@@ -285,7 +303,7 @@ cargo build --release
 cargo build --offline          # debug: ~1–5 sn artımlı derleme
 
 # Testler:
-cargo test                     # 45 test
+cargo test                     # 48 test
 ```
 
 Çalıştırma:
@@ -529,6 +547,10 @@ saklanır:
   `{"channel": {...}}` sarmalayıcısı içerebilir; tekrarlı kayıtlar atlanır.
 - Dosya bozuksa/okunamazsa boş liste döner; üyelik değişiklikleri anında
   diske yazılır (`subscriptions::save`, pretty JSON).
+- Üyelikler `Ayarlar → Üyelikler` kartından da yönetilir: listeleme, canlı
+  arama (`subscriptions::filter`), ekleme, satır içi düzenleme
+  (`subscriptions::update`) ve çıkarma. Kart yalnızca `AppMsg` olayları
+  üretir; tek doğruluk kaynağı `AppState::subs` olarak kalır.
 
 ### Tema ve vurgu paletleri
 
@@ -781,15 +803,16 @@ src/
 
 - Hızlı derleme: `cargo build --offline` (önbellekteki crates ile ~1–5 sn
   artımlı). Uyarısız derleme hedeflenir: 0 uyarı, 0 hata.
-- Testler: `cargo test` (45 test) — `date` (takvim dönüşümü, ISO/süre
+- Testler: `cargo test` (48 test) — `date` (takvim dönüşümü, ISO/süre
   ayrıştırma, göreli zaman), `text` (Türkçe katlama, durak kelimeler, TR↔EN
   konu eşleşmesi), `theme` (palet kimlikleri, renk yardımcıları), `library`
   (ad temizleme, yol/dizin, insan-okunur boyut, dizin JSON gidiş-dönüş),
   `videos` (görüntülenme, altyazı listesi, JSON3, VTT, indirme yüzdesi),
   `youtube` (takip sorgusu, kanal URL normalleştirme, anahtar kelimeler,
   avatar küçültme, kompakt sayılar, HTML/JSON ayrıştırma), `settings`
-  (varsayılanlar, örnek kanallar, alan ayrıştırma, sınırlama), `subscriptions`,
-  `page_collage`, `i18n` (çeviri, çoğul, göreli zaman, üstveri/istatistik
+  (varsayılanlar, örnek kanallar, alan ayrıştırma, sınırlama), `subscriptions`
+  (ekleme/çıkarma, JSON gidiş-dönüş, anahtar önceliği, handle normalleştirme,
+  güncelleme, arama), `page_collage`, `i18n` (çeviri, çoğul, göreli zaman, üstveri/istatistik
   yerelleştirme).
 - Kalite kapıları: `cargo fmt --all -- --check`, `cargo clippy --all-targets`,
   `cargo build --locked`, `cargo test --locked`, `RUSTDOCFLAGS="-D warnings"

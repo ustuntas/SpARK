@@ -648,6 +648,28 @@ fn en(tr: &'static str) -> &'static str {
         "İstek gövdesi gönderilemedi: {}" => "Could not send request body: {}",
         "curl beklenemedi: {}" => "Could not wait for curl: {}",
 
+        // ---- Ayarlar: üyelik yönetimi ve yasal uyarı ----
+        "Yalnızca eğitim amaçlıdır" => "For educational use only",
+        "telif hakları ve sorumluluk" => "copyright and liability",
+        "SpARK yalnızca eğitim, araştırma ve kişisel öğrenme amacıyla geliştirilmiştir. Hiçbir medya içeriği barındırmaz veya dağıtmaz; telif korumasını, DRM'yi ya da erişim kısıtlarını aşmaz. İndirdiğiniz içeriklerin telif haklarına ve YouTube Hizmet Şartları'na uymak sizin sorumluluğunuzdadır. Ayrıntılar için DISCLAIMER.md." => {
+            "SpARK is developed solely for educational, research and personal learning purposes. It does not host or distribute any media content and does not bypass copyright protection, DRM or access restrictions. You are responsible for complying with copyright law and the YouTube Terms of Service for the content you download. See DISCLAIMER.md for details."
+        }
+        "Üyelikler" => "Subscriptions",
+        "abone olunan kanallar" => "subscribed channels",
+        "Üyeliklerde ara…" => "Search subscriptions…",
+        "Üyeliklerde eşleşen kanal yok" => "No subscriptions match the search",
+        "Henüz üyelik yok. Yukarıdan kanal ekleyin ya da kartlardaki Üye ol düğmesini kullanın." => {
+            "No subscriptions yet. Add a channel above or use the Subscribe button on channel cards."
+        }
+        "Düzenle" => "Edit",
+        "Çıkar" => "Remove",
+        "Kaydet" => "Save",
+        "Ekle" => "Add",
+        "Kanal adı" => "Channel name",
+        "Kanal adı veya @handle boş olamaz" => "Channel name or @handle cannot be empty",
+        "Üyelik güncellendi: {}" => "Subscription updated: {}",
+        "Üyelik bulunamadı" => "Subscription not found",
+
         _ => tr,
     }
 }
@@ -684,6 +706,18 @@ mod tests {
         assert_eq!(
             localize_meta("Türkçe (otomatik oluşturuldu)"),
             "Turkish (auto-generated)"
+        );
+        // Ayarlar: eğitim bildirimi ve üyelik yönetimi anahtarları.
+        assert_eq!(tr("Yalnızca eğitim amaçlıdır"), "For educational use only");
+        assert_eq!(tr("Üyelikler"), "Subscriptions");
+        assert_eq!(tr("Üyeliklerde ara…"), "Search subscriptions…");
+        assert_eq!(tr("Düzenle"), "Edit");
+        assert_eq!(tr("Çıkar"), "Remove");
+        assert_eq!(tr("Kaydet"), "Save");
+        assert_eq!(tr("Ekle"), "Add");
+        assert_eq!(
+            tr("Üyeliklerde eşleşen kanal yok"),
+            "No subscriptions match the search"
         );
         set_lang(Lang::Tr);
     }
